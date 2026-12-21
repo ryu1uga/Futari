@@ -1,0 +1,43 @@
+<Window x:Class="Futari.Desktop.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Ajustes" Width="480" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource Paper}">
+  <StackPanel Margin="20">
+    <TextBlock Text="Cómo viajan los archivos" Style="{StaticResource Label}" />
+    <RadioButton x:Name="DirectRadio" GroupName="Mode" Margin="0,8,0,2" Checked="Mode_Changed"
+                 Content="Directo por Tailscale (recomendado)" />
+    <TextBlock Style="{StaticResource Hint}" Margin="20,0,0,6"
+               Text="Las dos PCs se entregan los archivos entre sí. Si la otra está apagada, quedan en cola y se envían solos después." />
+    <RadioButton x:Name="RelayRadio" GroupName="Mode" Margin="0,4,0,2" Checked="Mode_Changed"
+                 Content="Por un relay en un servidor" />
+    <TextBlock Style="{StaticResource Hint}" Margin="20,0,0,14"
+               Text="Los archivos esperan cifrados en un servidor tuyo hasta que la otra PC los descarga." />
+
+    <!-- Directo -->
+    <StackPanel x:Name="DirectPanel">
+      <TextBlock Text="Tu dirección en Tailscale" Style="{StaticResource Hint}" />
+      <TextBox x:Name="OwnAddressBox" />
+      <TextBlock Style="{StaticResource Hint}" Margin="0,-6,0,10" FontSize="11"
+                 Text="El nombre de esta PC en Tailscale (por ejemplo pc-ryu) o su IP 100.x.y.z. Va dentro de tu código de contacto." />
+      <TextBlock Text="Puerto para recibir" Style="{StaticResource Hint}" />
+      <TextBox x:Name="PortBox" Width="100" HorizontalAlignment="Left" />
+    </StackPanel>
+
+    <!-- Relay -->
+    <StackPanel x:Name="RelayPanel" Visibility="Collapsed">
+      <TextBlock Text="Dirección del relay (URL)" Style="{StaticResource Hint}" />
+      <TextBox x:Name="UrlBox" />
+      <TextBlock Text="Clave de acceso" Style="{StaticResource Hint}" />
+      <PasswordBox x:Name="AccessKeyBox" />
+    </StackPanel>
+
+    <TextBlock x:Name="ErrorText" Foreground="#B5485A" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button Content="Cancelar" IsCancel="True" Background="Transparent" />
+      <Button Content="Guardar" IsDefault="True" Click="Save_Click" Background="{StaticResource Peach}" Margin="0" />
+    </StackPanel>
+  </StackPanel>
+</Window>

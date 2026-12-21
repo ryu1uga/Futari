@@ -1,3 +1,5 @@
+using Futari.Core.Contacts;
+
 namespace Futari.Core.Vault;
 
 /// <summary>
@@ -7,11 +9,16 @@ public interface IVault
 {
     Task<IReadOnlyList<VaultItem>> ListAsync(CancellationToken ct = default);
 
-    Task<VaultItem> StoreAsync(Stream encryptedPayload, ItemMetadata metadata, CancellationToken ct = default);
+    /// <summary>
+    /// Abre un sobre recibido y lo guarda en la bóveda con una clave propia del ítem.
+    /// Solo acepta sobres de remitentes que estén en <paramref name="contacts"/>.
+    /// </summary>
+    /// <exception cref="UnknownSenderException">Si el remitente no es un contacto.</exception>
+    Task<VaultItem> ImportEnvelopeAsync(byte[] envelope, ContactBook contacts, CancellationToken ct = default);
 
     /// <summary>Descifra el contenido en memoria. Nunca escribe el archivo en claro en disco.</summary>
-    Task<ReadOnlyMemory<byte>> OpenAsync(Guid itemId, CancellationToken ct = default);
+    Task<byte[]> OpenAsync(Guid itemId, CancellationToken ct = default);
 
-    /// <summary>Destruye la clave del ítem y borra su archivo (crypto-shredding).</summary>
+    /// <summary>Borra el archivo y la clave del ítem del índice.</summary>
     Task DeleteAsync(Guid itemId, CancellationToken ct = default);
 }

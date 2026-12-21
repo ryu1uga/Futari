@@ -1,0 +1,17 @@
+# Copia este archivo a docker-compose.yml y define FUTARI_RELAY_KEY en un .env (no se sube al repo).
+# Pon el relay detrás de un proxy con HTTPS (Caddy, Nginx, Cloudflare Tunnel).
+services:
+  futari-relay:
+    build:
+      context: ../..
+      dockerfile: src/Futari.Relay/Dockerfile
+    environment:
+      Relay__AccessKey: ${FUTARI_RELAY_KEY}
+    volumes:
+      - futari-data:/data
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+volumes:
+  futari-data:

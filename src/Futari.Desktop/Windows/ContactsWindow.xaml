@@ -1,0 +1,60 @@
+<Window x:Class="Futari.Desktop.ContactsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Contactos" Width="580" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource Paper}">
+  <StackPanel Margin="20">
+    <!-- Mi código -->
+    <TextBlock Text="Tu código de contacto" Style="{StaticResource Label}" />
+    <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,0"
+               Text="Pásaselo a la otra persona. Para confirmar que llegó bien, compárenlo leyendo la huella en voz alta (por llamada)." />
+    <DockPanel Margin="0,6,0,0">
+      <Button DockPanel.Dock="Right" Content="Copiar" Click="CopyOwnCode_Click" Margin="8,0,0,0" />
+      <TextBox x:Name="OwnCodeBox" IsReadOnly="True" Margin="0" FontFamily="Consolas" />
+    </DockPanel>
+    <TextBlock x:Name="OwnFingerprint" Style="{StaticResource Hint}" Margin="0,4,0,0" />
+    <TextBlock x:Name="OwnAddressWarning" Foreground="#B5485A" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed"
+               Text="Tu código no incluye tu dirección de Tailscale. Ponla en Ajustes para que puedan enviarte directo." />
+
+    <!-- Lista -->
+    <TextBlock Text="Tus contactos" Style="{StaticResource Label}" Margin="0,18,0,0" />
+    <ListBox x:Name="ContactsList" Height="130" Margin="0,6,0,6" Background="{StaticResource Card}" BorderThickness="0"
+             SelectionChanged="ContactsList_SelectionChanged">
+      <ListBox.ItemTemplate>
+        <DataTemplate>
+          <StackPanel Margin="4,4">
+            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#3D2B36" />
+            <TextBlock Foreground="#8A7A84">
+              <Run Text="{Binding Fingerprint, StringFormat='Huella: {0}', Mode=OneWay}" />
+              <Run Text="   ·   " />
+              <Run Text="{Binding AddressText, Mode=OneWay}" />
+            </TextBlock>
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+
+    <StackPanel x:Name="SelectedPanel" IsEnabled="False" Margin="0,0,0,18">
+      <TextBlock Text="Dirección en Tailscale del contacto elegido" Style="{StaticResource Hint}" />
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Quitar contacto" Click="Remove_Click" Background="{StaticResource Peach}" Margin="8,4,0,10" />
+        <Button DockPanel.Dock="Right" Content="Guardar dirección" Click="SaveAddress_Click" Margin="8,4,0,10" />
+        <TextBox x:Name="AddressBox" />
+      </DockPanel>
+    </StackPanel>
+
+    <!-- Agregar -->
+    <TextBlock Text="Agregar contacto" Style="{StaticResource Label}" />
+    <TextBlock Text="Nombre" Style="{StaticResource Hint}" Margin="0,6,0,0" />
+    <TextBox x:Name="NameBox" MaxLength="40" />
+    <TextBlock Text="Su código (empieza con futari:)" Style="{StaticResource Hint}" />
+    <TextBox x:Name="CodeBox" FontFamily="Consolas" TextChanged="CodeBox_TextChanged" />
+    <TextBlock x:Name="CodePreview" Style="{StaticResource Hint}" Margin="0,0,0,10" />
+
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button Content="Agregar" Click="Add_Click" />
+      <Button Content="Cerrar" IsCancel="True" Margin="0" Background="Transparent" />
+    </StackPanel>
+  </StackPanel>
+</Window>

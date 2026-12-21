@@ -6,6 +6,19 @@ public enum MediaKind
     Video,
 }
 
-public sealed record ItemMetadata(MediaKind Kind, DateTimeOffset SentAt, string? Caption = null);
+public sealed record VaultItem(
+    Guid Id,
+    MediaKind Kind,
+    string MimeType,
+    DateTimeOffset SentAt,
+    DateTimeOffset ReceivedAt,
+    long SizeBytes,
+    string? Caption,
+    string SenderKey);
 
-public sealed record VaultItem(Guid Id, ItemMetadata Metadata, DateTimeOffset ReceivedAt, long SizeBytes);
+/// <summary>El sobre es válido, pero quien lo envió no está en tus contactos.</summary>
+public sealed class UnknownSenderException(string senderFingerprint)
+    : Exception($"El remitente {senderFingerprint} no está en tus contactos.")
+{
+    public string SenderFingerprint { get; } = senderFingerprint;
+}
