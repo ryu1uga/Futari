@@ -1,0 +1,50 @@
+# ===== Futari: datos que NUNCA deben subirse =====
+/vault/
+*.futarivault
+*.key
+*.pem
+*.pfx
+secrets.json
+appsettings.Local.json
+appsettings.*.Local.json
+.env
+.env.*
+
+# ===== .NET / Visual Studio =====
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userprefs
+*.rsuser
+TestResults/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa]rtifacts/
+publish/
+*.nupkg
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# ===== Empaquetado (Velopack) =====
+Releases/
+
+# ===== Expo / React Native =====
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+mobile/ios/
+mobile/android/
+mobile/*.jks
+mobile/*.p8
+mobile/*.p12
+mobile/*.mobileprovision
+
+# ===== Sistema =====
+Thumbs.db
+.DS_Store
