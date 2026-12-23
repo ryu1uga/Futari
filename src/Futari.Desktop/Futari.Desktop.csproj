@@ -6,6 +6,8 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>Futari.Desktop</RootNamespace>
     <AssemblyName>Futari</AssemblyName>
+    <!-- Solo se usa el VLC de 64 bits. -->
+    <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationIcon>Assets\futari.ico</ApplicationIcon>
   </PropertyGroup>
@@ -13,6 +15,8 @@
     <Resource Include="Assets\futari.ico" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="LibVLCSharp" Version="3.10.2" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
   </ItemGroup>
   <ItemGroup>

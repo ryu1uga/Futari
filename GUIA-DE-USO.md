@@ -32,8 +32,6 @@ Funciona en cualquier combinación:
 | **Windows** | Sí | Sí, hasta 100 MB por archivo |
 | **Android** | Sí, hasta 100 MB por archivo | Sí, hasta 100 MB por archivo |
 
-Los videos se reproducen en Android. En Windows se reciben y se guardan, pero todavía no se pueden ver.
-
 También necesitan hablar en tiempo real (una llamada) para confirmar los códigos la primera vez.
 
 **Si usas PC y celular,** cada uno es un dispositivo aparte, con su propia bóveda y su propio código. Lo que llega al celular no aparece en la PC. La otra persona debe agregar los dos como contactos, por ejemplo "Ryu PC" y "Ryu celular".
@@ -72,7 +70,7 @@ En la app de Tailscale de cada dispositivo deben aparecer los demás. Cada uno t
    ```
    dotnet publish src/Futari.Desktop -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
    ```
-2. Comparte la carpeta `publish` (por ejemplo en un .zip). No contiene ningún dato personal.
+2. Comparte la carpeta `publish` **completa** (por ejemplo en un .zip): dentro va `libvlc`, que hace falta para los videos. No contiene ningún dato personal.
 3. La otra persona la descomprime donde quiera y abre `Futari.exe`. No necesita instalar .NET.
 4. Si Windows muestra **"Windows protegió tu PC"**, pulsa **Más información** y luego **Ejecutar de todas formas**. Aparece porque la app no está firmada.
 5. Cuando el Firewall pregunte, pulsa **Permitir**.
@@ -106,6 +104,7 @@ En cada dispositivo:
 
 **Solo en Android,** antes de guardar:
 
+- Deja marcado **Pedir huella o PIN para abrir Futari**. Usa el desbloqueo del celular, así que el celular debe tener uno.
 - Deja marcado **Recibir aunque la app esté cerrada**. Verás una notificación fija que dice "Listo para recibir".
 - Pulsa **Quitar restricción de batería** y acepta. Sin esto, Android corta la red de Futari cuando el celular lleva un rato quieto.
 
@@ -148,7 +147,10 @@ No hay que hacer nada: lo que te envían llega solo.
 - **Windows:** con Futari abierto, el aviso aparece abajo.
 - **Android:** si la app está cerrada, llega la notificación **"Tienes algo nuevo"**, que no dice de quién ni qué es.
 
-Toca o haz clic en un elemento de la lista para verlo. En los videos (solo Android), toca la imagen para pausar o seguir, y arrastra la barra para moverte.
+Toca o haz clic en un elemento de la lista para verlo. Para los videos:
+
+- **Windows:** usa el botón **Pausar**, la barra para moverte y la de **Volumen**. El video se pausa y se oculta al cambiar de ventana.
+- **Android:** toca la imagen para pausar o seguir, y arrastra la barra para moverte. El volumen se cambia con los botones del celular.
 
 ## 8. Borrar
 
@@ -171,7 +173,7 @@ Para quitar a una persona, entra a **Contactos**, elígela y pulsa **Quitar cont
 
 - Impedir que alguien fotografíe la pantalla con otro celular.
 - Proteger el archivo original de quien envía.
-- Impedir que quien tenga tu celular desbloqueado abra Futari: la app no pide PIN ni huella propios.
+- Protegerte de quien conozca el PIN de tu celular, o de quien use tu PC con tu sesión abierta: en Windows, Futari no pide contraseña.
 - Recuperar algo borrado, ni la bóveda si formateas, pierdes el dispositivo o desinstalas la app en Android. No hay copias de respaldo, a propósito.
 
 ## 10. Problemas comunes

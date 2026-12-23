@@ -9,8 +9,8 @@
     <AssemblyName>Futari.Android</AssemblyName>
     <ApplicationId>com.ryu1uga.futari</ApplicationId>
     <!-- Súbelo en cada versión que instales encima de otra. -->
-    <ApplicationVersion>1</ApplicationVersion>
-    <ApplicationDisplayVersion>0.2.0</ApplicationDisplayVersion>
+    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>0.3.0</ApplicationDisplayVersion>
     <!-- arm64: celulares. x64: emulador. -->
     <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
     <AndroidPackageFormat>apk</AndroidPackageFormat>

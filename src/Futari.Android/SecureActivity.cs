@@ -25,12 +25,56 @@ public abstract class SecureActivity : Activity
     protected override void OnStart()
     {
         base.OnStart();
-        Interlocked.Increment(ref _visible);
+        if (Interlocked.Increment(ref _visible) == 1)
+        {
+            AppLock.OnReturned();
+        }
+
+        ShowContent(!AppLock.IsLocked(this));
     }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        if (!AppLock.IsLocked(this))
+        {
+            ShowContent(true);
+        }
+        else if (AppLock.CreatePrompt(this) is { } prompt)
+        {
+            StartActivityForResult(prompt, AppLock.RequestCode);
+        }
+    }
+
+    protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    {
+        base.OnActivityResult(requestCode, resultCode, data);
+        if (requestCode != AppLock.RequestCode)
+        {
+            return;
+        }
+
+        if (resultCode == Result.Ok)
+        {
+            AppLock.Unlock();
+            ShowContent(true);
+        }
+        else
+        {
+            FinishAffinity(); // Canceló: se cierran todas las pantallas. El servicio sigue recibiendo.
+        }
+    }
+
+    private void ShowContent(bool visible)
+        => FindViewById<View>(Android.Resource.Id.Content)!.Visibility = visible ? ViewStates.Visible : ViewStates.Invisible;
 
     protected override void OnStop()
     {
-        Interlocked.Decrement(ref _visible);
+        if (Interlocked.Decrement(ref _visible) == 0)
+        {
+            AppLock.OnLeft();
+        }
+
         base.OnStop();
     }
 

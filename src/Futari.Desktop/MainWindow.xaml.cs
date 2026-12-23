@@ -15,6 +15,7 @@ using Futari.Core.Relay;
 using Futari.Core.Settings;
 using Futari.Core.Vault;
 using Futari.Desktop.Interop;
+using Futari.Desktop.Video;
 
 namespace Futari.Desktop;
 
@@ -29,10 +30,15 @@ public partial class MainWindow : Window
     private readonly Outbox _outbox;
     private readonly DirectDelivery _direct;
     private readonly DispatcherTimer _syncTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    private readonly MemoryVideoPlayer _player = new();
     private InboxServer? _server;
     private string _inboxState = string.Empty;
     private bool _ownDialogOpen;
     private bool _busy;
+    private bool _videoShown;
+    private bool _videoEnded;
+    private bool _updatingSeek;
+    private bool _refreshing;
 
     public MainWindow(DeviceKeyStore keys, IVault vault, ContactBook contacts, SettingsStore settings, Outbox outbox)
     {
@@ -72,6 +78,11 @@ public partial class MainWindow : Window
             }
         };
 
+        // BeginInvoke y no Invoke: VLC espera a que sus eventos terminen y se bloquearía.
+        _player.Progress += (time, length) => Dispatcher.BeginInvoke(() => ShowProgress(time, length));
+        _player.Ended += () => Dispatcher.BeginInvoke(OnVideoEnded);
+        _player.Failed += () => Dispatcher.BeginInvoke(() => HideVideo("No se pudo reproducir este video."));
+
         _syncTimer.Tick += async (_, _) => await SyncAsync(silent: true);
 
         Loaded += async (_, _) =>
@@ -83,6 +94,7 @@ public partial class MainWindow : Window
         Closed += async (_, _) =>
         {
             _syncTimer.Stop();
+            await _player.StopAsync();
             if (_server is not null)
             {
                 await _server.DisposeAsync();
@@ -323,13 +335,19 @@ public partial class MainWindow : Window
     {
         var items = await _vault.ListAsync();
         var names = _contacts.List().ToDictionary(c => c.PublicKey, c => c.Name);
+        var shown = SelectedId();
+
+        // Si sigue elegido lo mismo, no se vuelve a abrir: un video en curso empezaría de nuevo.
+        _refreshing = true;
         ItemsList.ItemsSource = items
             .Select(i => new ItemRow(i, names.GetValueOrDefault(i.SenderKey, "contacto eliminado")))
             .ToList();
+        ItemsList.SelectedItem = ItemsList.Items.Cast<ItemRow>().FirstOrDefault(r => r.Item.Id == select);
+        _refreshing = false;
 
-        if (select is { } id)
+        if (SelectedId() != shown)
         {
-            ItemsList.SelectedItem = ItemsList.Items.Cast<ItemRow>().FirstOrDefault(r => r.Item.Id == id);
+            _ = ShowSelectedAsync();
         }
 
         UpdateStatus(items.Count);
@@ -351,6 +369,14 @@ public partial class MainWindow : Window
 
     private async void ItemsList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
+        if (!_refreshing)
+        {
+            await ShowSelectedAsync();
+        }
+    }
+
+    private async Task ShowSelectedAsync()
+    {
         ClearViewer();
         DeleteButton.IsEnabled = ItemsList.SelectedItem is ItemRow;
 
@@ -362,7 +388,7 @@ public partial class MainWindow : Window
 
         if (row.Item.Kind == MediaKind.Video)
         {
-            ViewerMessage.Text = "Los videos se podrán ver en la próxima versión.";
+            await PlayVideoAsync(row);
             return;
         }
 
@@ -370,7 +396,7 @@ public partial class MainWindow : Window
         try
         {
             bytes = await _vault.OpenAsync(row.Item.Id);
-            if (!ReferenceEquals(ItemsList.SelectedItem, row))
+            if (SelectedId() != row.Item.Id)
             {
                 return; // La selección cambió mientras se descifraba.
             }
@@ -389,6 +415,127 @@ public partial class MainWindow : Window
                 CryptographicOperations.ZeroMemory(bytes);
             }
         }
+    }
+
+    // ---------- Video ----------
+
+    private async Task PlayVideoAsync(ItemRow row)
+    {
+        ViewerMessage.Text = "Descifrando video...";
+        try
+        {
+            var video = await _vault.OpenAsync(row.Item.Id);
+            if (SelectedId() != row.Item.Id)
+            {
+                CryptographicOperations.ZeroMemory(video);
+                return;
+            }
+
+            // Hay que mostrar la superficie y dejar que se cree antes de dársela a VLC.
+            _videoShown = true;
+            _videoEnded = false;
+            VideoArea.Visibility = PrivacyCover.IsVisible ? Visibility.Hidden : Visibility.Visible;
+            VideoControls.Visibility = Visibility.Visible;
+            UpdateLayout();
+            await _player.PlayAsync(video, VideoArea.Handle, () => SelectedId() == row.Item.Id);
+
+            if (SelectedId() == row.Item.Id)
+            {
+                ViewerMessage.Text = string.Empty;
+                PlayButton.Content = "Pausar";
+                if (PrivacyCover.IsVisible)
+                {
+                    PauseVideo();
+                }
+            }
+        }
+        catch (Exception ex) when (ex is CryptographicException or IOException or InvalidOperationException or KeyNotFoundException
+            or DllNotFoundException or LibVLCSharp.Shared.VLCException)
+        {
+            if (SelectedId() == row.Item.Id)
+            {
+                HideVideo($"No se pudo reproducir este video.\n{ex.Message}");
+            }
+        }
+    }
+
+    private async void Play_Click(object sender, RoutedEventArgs e)
+    {
+        if (_videoEnded)
+        {
+            // Al terminar, VLC suelta el video: se vuelve a descifrar.
+            if (ItemsList.SelectedItem is ItemRow row)
+            {
+                await PlayVideoAsync(row);
+            }
+        }
+        else if (_player.IsPlaying)
+        {
+            PauseVideo();
+        }
+        else
+        {
+            _player.Resume();
+            PlayButton.Content = "Pausar";
+        }
+    }
+
+    private void PauseVideo()
+    {
+        _player.Pause();
+        PlayButton.Content = "Seguir";
+    }
+
+    private void OnVideoEnded()
+    {
+        _videoEnded = true;
+        PlayButton.Content = "Repetir";
+    }
+
+    private void ShowProgress(long time, long length)
+    {
+        if (!_videoShown || length <= 0)
+        {
+            return;
+        }
+
+        if (PrivacyCover.IsVisible && _player.IsPlaying)
+        {
+            PauseVideo(); // La ventana perdió el foco mientras el video arrancaba.
+        }
+
+        if (VideoSeek.IsMouseCaptureWithin)
+        {
+            return; // Se está arrastrando la barra.
+        }
+
+        _updatingSeek = true;
+        VideoSeek.Maximum = length;
+        VideoSeek.Value = time;
+        _updatingSeek = false;
+        VideoTime.Text = $"{Format(time)} / {Format(length)}";
+
+        static string Format(long milliseconds) => TimeSpan.FromMilliseconds(milliseconds).ToString(@"m\:ss");
+    }
+
+    private void VideoSeek_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_updatingSeek && !_videoEnded)
+        {
+            _player.Seek((long)e.NewValue);
+        }
+    }
+
+    private void Volume_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        => _player.Volume = (int)Math.Round(e.NewValue);
+
+    private void HideVideo(string message)
+    {
+        _videoShown = false;
+        VideoArea.Visibility = Visibility.Hidden;
+        VideoControls.Visibility = Visibility.Collapsed;
+        ViewerMessage.Text = message;
+        _ = _player.StopAsync();
     }
 
     private async void Delete_Click(object sender, RoutedEventArgs e)
@@ -470,14 +617,37 @@ public partial class MainWindow : Window
     private void ShowWarning(string message)
         => WithOwnDialog(() => MessageBox.Show(this, message, "Futari", MessageBoxButton.OK, MessageBoxImage.Warning));
 
-    private void ShowPrivacyCover() => PrivacyCover.Visibility = Visibility.Visible;
+    private void ShowPrivacyCover()
+    {
+        PrivacyCover.Visibility = Visibility.Visible;
+        if (_videoShown)
+        {
+            // La cubierta no puede tapar una ventana hija: hay que ocultarla.
+            VideoArea.Visibility = Visibility.Hidden;
+            if (!_videoEnded)
+            {
+                PauseVideo();
+            }
+        }
+    }
 
     private void PrivacyCover_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
-        => PrivacyCover.Visibility = Visibility.Collapsed;
+    {
+        PrivacyCover.Visibility = Visibility.Collapsed;
+        if (_videoShown)
+        {
+            VideoArea.Visibility = Visibility.Visible;
+        }
+    }
 
     private void ClearViewer()
     {
         Viewer.Source = null;
+        if (_videoShown)
+        {
+            HideVideo(string.Empty);
+        }
+
         ViewerMessage.Text = string.Empty;
     }
 

@@ -31,6 +31,7 @@ public sealed class SettingsActivity : SecureActivity
             Find<EditText>(Resource.Id.relay_url).Text = current.RelayUrl;
             Find<EditText>(Resource.Id.relay_key).Text = current.AccessKey;
             Find<CheckBox>(Resource.Id.background).Checked = FutariHost.ReceivesInBackground(this);
+            Find<CheckBox>(Resource.Id.app_lock).Checked = AppLock.IsEnabled(this);
             (current.Mode == DeliveryMode.Relay ? Find<RadioButton>(Resource.Id.mode_relay) : direct).Checked = true;
             ShowPanels();
         }
@@ -117,6 +118,14 @@ public sealed class SettingsActivity : SecureActivity
         Host.Settings.Save(current);
         FutariHost.SetReceivesInBackground(this, Find<CheckBox>(Resource.Id.background).Checked);
         ReceiverService.Update(this);
+
+        var wantsLock = Find<CheckBox>(Resource.Id.app_lock).Checked;
+        AppLock.SetEnabled(this, wantsLock);
+        if (wantsLock && !AppLock.IsAvailable(this))
+        {
+            Toast.MakeText(this, "El celular no tiene PIN ni huella: Futari se abrirá sin bloqueo", ToastLength.Long)!.Show();
+        }
+
         _ = Task.Run(Host.ApplySettingsAsync);
         Finish();
     }

@@ -26,6 +26,10 @@
       <EditText android:id="@+id/relay_key" style="@style/Field" android:inputType="textPassword" />
     </LinearLayout>
 
+    <TextView style="@style/Label" android:text="Bloqueo" />
+    <CheckBox android:id="@+id/app_lock" style="@style/Field" android:text="Pedir huella o PIN para abrir Futari" />
+    <TextView style="@style/Hint" android:text="Usa el mismo desbloqueo del celular. Se vuelve a pedir si sales de Futari más de 30 segundos." />
+
     <TextView style="@style/Label" android:text="Segundo plano" />
     <CheckBox android:id="@+id/background" style="@style/Field" android:text="Recibir aunque la app esté cerrada" />
     <TextView style="@style/Hint" android:text="Muestra una notificación fija. Sin esto, solo recibes con Futari abierto." />

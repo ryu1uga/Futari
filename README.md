@@ -9,7 +9,7 @@ App de Windows y Android para que dos personas se envíen fotos y videos privado
 | **Windows** | Sí | Sí, hasta 100 MB por archivo |
 | **Android** | Sí, hasta 100 MB por archivo | Sí, hasta 100 MB por archivo |
 
-Las fotos se ven en los dos. Los videos se reproducen en Android; en Windows se guardan, pero todavía no se reproducen.
+Las fotos y los videos se ven en los dos.
 
 Guía completa para instalar y usar: **[GUIA-DE-USO.md](GUIA-DE-USO.md)**.
 
@@ -99,6 +99,8 @@ El APK se firma con la clave de depuración de esta PC (`%LOCALAPPDATA%\Xamarin\
 - **Clave de la PC:** un secreto maestro aleatorio protegido con una clave RSA del TPM (`Microsoft Platform Crypto Provider`), o con DPAPI si no hay TPM. De él se derivan las claves de la clave privada P-256, el índice, los contactos y los ajustes.
 - **Clave del celular:** lo mismo, protegido con una clave AES-256 del Android Keystore, que no se puede exportar.
 - **Bóveda:** cada archivo se vuelve a cifrar con una clave propia que solo existe en el índice cifrado. Al borrar, primero se quita esa clave y luego el archivo.
+- **Videos:** se reproducen desde la memoria, con LibVLC en Windows y con el reproductor del sistema en Android.
+- **Bloqueo en Android:** la app pide la huella o el PIN del celular. Es una barrera de pantalla: la clave no depende de ella, para poder recibir con el celular bloqueado.
 - **Visor:** descifra solo en memoria, excluye la ventana de capturas (`WDA_EXCLUDEFROMCAPTURE` en Windows, `FLAG_SECURE` en Android) y se tapa cuando pierde el foco (en Android, también en apps recientes).
 - **Datos locales:** `%LOCALAPPDATA%\Futari\` en Windows; en Android, la carpeta privada de la app, excluida de las copias de seguridad. Nunca dentro del repo.
 - **Notificaciones de Android:** no dicen quién envió ni qué llegó.
