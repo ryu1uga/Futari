@@ -119,6 +119,7 @@ public sealed class SendActivity : SecureActivity
         var to = _contacts[position];
         var captionText = Find<EditText>(Resource.Id.caption).Text;
         var caption = string.IsNullOrWhiteSpace(captionText) ? null : captionText.Trim();
+        var spoiler = Find<CheckBox>(Resource.Id.spoiler).Checked;
         var results = new List<string>();
         var failed = new List<PickedFile>();
 
@@ -128,7 +129,7 @@ public sealed class SendActivity : SecureActivity
             try
             {
                 // Fuera del hilo de la pantalla: cifrar y subir puede tardar.
-                results.Add(await Task.Run(() => SendOneAsync(to, file, caption)));
+                results.Add(await Task.Run(() => SendOneAsync(to, file, caption, spoiler)));
             }
             catch (Exception ex) when (ex is IOException or HttpRequestException or RelayException or OperationCanceledException
                 or CryptographicException or UnauthorizedAccessException or Java.Lang.Exception)
@@ -154,7 +155,7 @@ public sealed class SendActivity : SecureActivity
         SetInputsEnabled(true);
     }
 
-    private async Task<string> SendOneAsync(Contact to, PickedFile file, string? caption)
+    private async Task<string> SendOneAsync(Contact to, PickedFile file, string? caption, bool spoiler)
     {
         byte[] media;
         await using (var input = ContentResolver!.OpenInputStream(file.Uri) ?? throw new IOException("no se pudo abrir"))
@@ -164,7 +165,7 @@ public sealed class SendActivity : SecureActivity
 
         try
         {
-            return await Host.SendAsync(to, new EnvelopeMetadata(file.Kind, file.Mime, DateTimeOffset.UtcNow, caption), media);
+            return await Host.SendAsync(to, new EnvelopeMetadata(file.Kind, file.Mime, DateTimeOffset.UtcNow, caption, spoiler), media);
         }
         finally
         {
@@ -197,6 +198,7 @@ public sealed class SendActivity : SecureActivity
         Find<Button>(Resource.Id.choose).Enabled = enabled;
         Find<Spinner>(Resource.Id.recipient).Enabled = enabled;
         Find<EditText>(Resource.Id.caption).Enabled = enabled;
+        Find<CheckBox>(Resource.Id.spoiler).Enabled = enabled;
     }
 
     private sealed record PickedFile(Android.Net.Uri Uri, string Name, string Kind, string Mime);

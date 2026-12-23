@@ -94,6 +94,7 @@ El APK se firma con la clave de depuración de esta PC (`%LOCALAPPDATA%\Xamarin\
 ## Seguridad
 
 - **Sobre:** ECIES sobre P-256 con remitente autenticado. La clave AES-256-GCM sale de HKDF-SHA256 sobre dos ECDH: uno con una clave efímera y otro con la clave fija del remitente, lo que prueba quién lo envió. Formato en `src/Futari.Core/Crypto/Envelope.cs`.
+- **Borrar para los dos:** quien envía puede pedir que se borre en el otro dispositivo. El pedido es otro sobre cifrado y autenticado, y solo alcanza a lo que envió esa misma persona (`src/Futari.Core/DeleteRequest.cs`).
 - **Solo contactos:** la bóveda rechaza sobres de quien no esté en tus contactos.
 - **Entrega directa:** protocolo TCP simple (`src/Futari.Core/Direct/DirectProtocol.cs`). Solo se aceptan conexiones desde la red de Tailscale (100.64.0.0/10, fd7a:115c:a1e0::/48) o desde la misma PC. Tailscale agrega su propio cifrado (WireGuard).
 - **Clave de la PC:** un secreto maestro aleatorio protegido con una clave RSA del TPM (`Microsoft Platform Crypto Provider`), o con DPAPI si no hay TPM. De él se derivan las claves de la clave privada P-256, el índice, los contactos y los ajustes.

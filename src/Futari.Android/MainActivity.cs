@@ -10,7 +10,9 @@ namespace Futari.Droid;
 public sealed class MainActivity : SecureActivity
 {
     private readonly List<VaultItem> _items = [];
+    private const string SentTabKey = "sent-tab";
     private ItemAdapter? _adapter;
+    private bool _showSent;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -20,6 +22,10 @@ public sealed class MainActivity : SecureActivity
         {
             return;
         }
+
+        _showSent = savedInstanceState?.GetBoolean(SentTabKey) ?? false;
+        Find<Button>(Resource.Id.tab_received).Click += (_, _) => ShowFolder(sent: false);
+        Find<Button>(Resource.Id.tab_sent).Click += (_, _) => ShowFolder(sent: true);
 
         _adapter = new ItemAdapter(this, _items, Host);
         var list = Find<ListView>(Resource.Id.items);
@@ -66,6 +72,18 @@ public sealed class MainActivity : SecureActivity
         base.OnStop();
     }
 
+    protected override void OnSaveInstanceState(Bundle outState)
+    {
+        outState.PutBoolean(SentTabKey, _showSent);
+        base.OnSaveInstanceState(outState);
+    }
+
+    private void ShowFolder(bool sent)
+    {
+        _showSent = sent;
+        OnHostChanged();
+    }
+
     private void OnHostChanged() => RunOnUiThread(async () => await RefreshAsync());
 
     private async Task RefreshAsync()
@@ -74,7 +92,14 @@ public sealed class MainActivity : SecureActivity
         {
             var items = await Task.Run(() => Host.Vault.ListAsync());
             _items.Clear();
-            _items.AddRange(items);
+            _items.AddRange(items.Where(i => i.IsSent == _showSent));
+            var received = Find<Button>(Resource.Id.tab_received);
+            var sent = Find<Button>(Resource.Id.tab_sent);
+            received.Text = $"Recibidos ({items.Count(i => !i.IsSent)})";
+            sent.Text = $"Enviados ({items.Count(i => i.IsSent)})";
+            received.Selected = !_showSent;
+            sent.Selected = _showSent;
+            Find<TextView>(Resource.Id.empty).Text = _showSent ? "Aquí verás lo que envíes desde ahora" : "Todavía no has recibido nada";
             _adapter!.NotifyDataSetChanged();
             Find<TextView>(Resource.Id.empty).Visibility = _items.Count == 0 ? ViewStates.Visible : ViewStates.Gone;
 
@@ -121,7 +146,7 @@ public sealed class MainActivity : SecureActivity
             var view = convertView ?? activity.LayoutInflater.Inflate(Resource.Layout.row, parent, false)!;
             var item = items[position];
             view.FindViewById<TextView>(Resource.Id.row_title)!.Text =
-                $"{(item.Kind == MediaKind.Video ? "Video" : "Foto")} de {host.NameOf(item)}";
+                host.Describe(item);
             var date = item.SentAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
             view.FindViewById<TextView>(Resource.Id.row_subtitle)!.Text =
                 string.IsNullOrWhiteSpace(item.Caption) ? date : $"{date}  {item.Caption}";

@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     private bool _videoEnded;
     private bool _updatingSeek;
     private bool _refreshing;
+    private Guid? _revealedId;
 
     public MainWindow(DeviceKeyStore keys, IVault vault, ContactBook contacts, SettingsStore settings, Outbox outbox)
     {
@@ -141,14 +142,18 @@ public partial class MainWindow : Window
 
     private async Task<DeliveryStatus> OnEnvelopeReceivedAsync(byte[] envelope, CancellationToken ct)
     {
-        var (status, item) = await _direct.ReceiveAsync(envelope, ct);
+        var (status, outcome) = await _direct.ReceiveAsync(envelope, ct);
 
         await Dispatcher.InvokeAsync(async () =>
         {
-            if (item is not null)
+            if (outcome is { IsNew: true, Item: { } item })
             {
-                var from = _contacts.FindByPublicKey(item.SenderKey)?.Name ?? "un contacto";
-                ActivityText.Text = $"Recibiste {(item.Kind == MediaKind.Video ? "un video" : "una foto")} de {from}";
+                ActivityText.Text = $"Recibiste {(item.Kind == MediaKind.Video ? "un video" : "una foto")} de {NameOf(item.PeerKey)}";
+                await RefreshAsync(SelectedId());
+            }
+            else if (outcome is { DeletedBySender: true })
+            {
+                ActivityText.Text = $"{NameOf(outcome.SenderKey)} borró algo que te había enviado";
                 await RefreshAsync(SelectedId());
             }
             else if (status == DeliveryStatus.UnknownSender)
@@ -203,7 +208,7 @@ public partial class MainWindow : Window
                     var media = await File.ReadAllBytesAsync(file);
                     try
                     {
-                        var metadata = new EnvelopeMetadata(kind, mime, DateTimeOffset.UtcNow, dialog.Caption);
+                        var metadata = new EnvelopeMetadata(kind, mime, DateTimeOffset.UtcNow, dialog.Caption, dialog.Spoiler);
                         if (settings.Mode == DeliveryMode.Direct)
                         {
                             last = await _direct.SendAsync(recipient, metadata, media);
@@ -240,7 +245,7 @@ public partial class MainWindow : Window
                 ShowWarning("Hubo problemas con algunos archivos:\n\n" + string.Join('\n', errors));
             }
 
-            UpdateStatus();
+            await RefreshAsync(SelectedId());
         });
     }
 
@@ -262,7 +267,11 @@ public partial class MainWindow : Window
             await RunBusyAsync(async () =>
             {
                 var result = await _direct.FlushAsync();
-                if (result.Delivered > 0)
+                if (result.Deleted > 0)
+                {
+                    ActivityText.Text = $"Se borraron para los dos {result.Deleted} archivo(s)";
+                }
+                else if (result.Delivered > 0)
                 {
                     ActivityText.Text = $"Se entregaron {result.Delivered} archivo(s) pendientes";
                 }
@@ -276,6 +285,11 @@ public partial class MainWindow : Window
                 if (result.Refused.Count > 0)
                 {
                     ShowWarning("El otro dispositivo rechazó algunos archivos:\n\n" + string.Join('\n', result.Refused));
+                }
+
+                if (result.Delivered + result.Deleted + result.Refused.Count > 0)
+                {
+                    await RefreshAsync(SelectedId());
                 }
 
                 UpdateStatus();
@@ -303,7 +317,12 @@ public partial class MainWindow : Window
                     ? $"Recibido(s): {result.Imported.Count}"
                     : silent ? string.Empty : "No hay nada nuevo";
 
-                if (result.Imported.Count > 0)
+                if (result.DeletedBy.Count > 0)
+                {
+                    ActivityText.Text = $"{string.Join(", ", result.DeletedBy.Distinct().Select(NameOf))} borró algo que te había enviado";
+                }
+
+                if (result.Imported.Count + result.DeletedBy.Count > 0)
                 {
                     await RefreshAsync(SelectedId());
                 }
@@ -340,7 +359,8 @@ public partial class MainWindow : Window
         // Si sigue elegido lo mismo, no se vuelve a abrir: un video en curso empezaría de nuevo.
         _refreshing = true;
         ItemsList.ItemsSource = items
-            .Select(i => new ItemRow(i, names.GetValueOrDefault(i.SenderKey, "contacto eliminado")))
+            .Where(i => i.IsSent == (SentTab.IsChecked == true))
+            .Select(i => new ItemRow(i, names.GetValueOrDefault(i.PeerKey)))
             .ToList();
         ItemsList.SelectedItem = ItemsList.Items.Cast<ItemRow>().FirstOrDefault(r => r.Item.Id == select);
         _refreshing = false;
@@ -350,6 +370,8 @@ public partial class MainWindow : Window
             _ = ShowSelectedAsync();
         }
 
+        ReceivedTab.Content = $"Recibidos ({items.Count(i => !i.IsSent)})";
+        SentTab.Content = $"Enviados ({items.Count(i => i.IsSent)})";
         UpdateStatus(items.Count);
     }
 
@@ -363,6 +385,16 @@ public partial class MainWindow : Window
             ? $"Directo por Tailscale ({_inboxState}) · en cola: {_outbox.CountAll()}"
             : "Relay";
         StatusText.Text = $"{mode}   ·   Protección: {protection}   ·   Huella: {_keys.Fingerprint}   ·   {_itemCount} archivo(s)";
+    }
+
+    private string NameOf(string publicKey) => _contacts.FindByPublicKey(publicKey)?.Name ?? "un contacto";
+
+    private async void Folder_Checked(object sender, RoutedEventArgs e)
+    {
+        if (IsLoaded)
+        {
+            await RefreshAsync();
+        }
     }
 
     private Guid? SelectedId() => (ItemsList.SelectedItem as ItemRow)?.Item.Id;
@@ -383,6 +415,16 @@ public partial class MainWindow : Window
         if (ItemsList.SelectedItem is not ItemRow row)
         {
             ViewerMessage.Text = "Elige un recuerdo de la lista";
+            return;
+        }
+
+        // El permiso vale mientras siga elegido: al volver a él, aparece tapado otra vez.
+        var revealed = _revealedId == row.Item.Id;
+        _revealedId = null;
+        if (row.Item.Spoiler && !revealed)
+        {
+            SpoilerHint.Text = row.Item.Kind == MediaKind.Video ? "Presiona para ver el video" : "Presiona para ver la foto";
+            SpoilerCover.Visibility = Visibility.Visible;
             return;
         }
 
@@ -415,6 +457,12 @@ public partial class MainWindow : Window
                 CryptographicOperations.ZeroMemory(bytes);
             }
         }
+    }
+
+    private async void Spoiler_Click(object sender, RoutedEventArgs e)
+    {
+        _revealedId = SelectedId();
+        await ShowSelectedAsync();
     }
 
     // ---------- Video ----------
@@ -545,15 +593,36 @@ public partial class MainWindow : Window
             return;
         }
 
-        var answer = WithOwnDialog(() => MessageBox.Show(
+        var contact = _contacts.FindByPublicKey(row.Item.PeerKey);
+        if (row.Item is { IsSent: true, MessageId: { } messageId } && contact is not null)
+        {
+            var choice = WithOwnDialog(() => MessageBox.Show(
+                this,
+                $"¿Borrarlo también en el dispositivo de {contact.Name}?\n\n" +
+                "Sí: se borra para los dos.\nNo: se borra solo tu copia.\n\nNo se puede deshacer.",
+                "Futari",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Warning,
+                MessageBoxResult.Cancel));
+
+            if (choice == MessageBoxResult.Yes)
+            {
+                await DeleteForBothAsync(contact, messageId);
+                return;
+            }
+
+            if (choice != MessageBoxResult.No)
+            {
+                return;
+            }
+        }
+        else if (WithOwnDialog(() => MessageBox.Show(
             this,
             $"¿Eliminar \"{row.Title}\" para siempre?\n\nNo se puede deshacer.",
             "Futari",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning,
-            MessageBoxResult.No));
-
-        if (answer != MessageBoxResult.Yes)
+            MessageBoxResult.No)) != MessageBoxResult.Yes)
         {
             return;
         }
@@ -561,6 +630,38 @@ public partial class MainWindow : Window
         ClearViewer();
         await _vault.DeleteAsync(row.Item.Id);
         await RefreshAsync();
+    }
+
+    private async Task DeleteForBothAsync(Contact contact, string messageId)
+    {
+        ActivityText.Text = "Borrando para los dos...";
+        try
+        {
+            var settings = _settings.Load();
+            if (settings.Mode == DeliveryMode.Direct)
+            {
+                var result = await _direct.DeleteForBothAsync(contact, messageId);
+                var left = (await _vault.ListAsync()).FirstOrDefault(i => i.IsSent && i.MessageId == messageId);
+                ActivityText.Text = left?.Sent switch
+                {
+                    null => $"Borrado para los dos ({contact.Name} lo confirmó)",
+                    SentStatus.DeletePending => $"{contact.Name} no está en línea. Se borrará cuando se conecte.",
+                    _ => $"No se pudo borrar. {string.Join(". ", result.Refused)}",
+                };
+            }
+            else
+            {
+                await CreateRelayMessenger(settings).DeleteForBothAsync(contact, messageId);
+                ActivityText.Text = $"Se borró tu copia. La de {contact.Name} se borrará cuando se conecte.";
+            }
+        }
+        catch (Exception ex) when (ex is IOException or HttpRequestException or RelayException or TaskCanceledException or UriFormatException)
+        {
+            ActivityText.Text = string.Empty;
+            ShowWarning($"No se pudo pedir el borrado.\n\n{ex.Message}");
+        }
+
+        await RefreshAsync(SelectedId());
     }
 
     // ---------- Contactos y ajustes ----------
@@ -643,6 +744,7 @@ public partial class MainWindow : Window
     private void ClearViewer()
     {
         Viewer.Source = null;
+        SpoilerCover.Visibility = Visibility.Collapsed;
         if (_videoShown)
         {
             HideVideo(string.Empty);

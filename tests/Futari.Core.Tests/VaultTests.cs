@@ -15,13 +15,13 @@ public class VaultTests
         me.Contacts.Add("Ella", her.Keys.ContactCode);
         var media = RandomNumberGenerator.GetBytes(5000);
 
-        var item = await me.Vault.ImportEnvelopeAsync(
+        var item = (await me.Vault.ImportEnvelopeAsync(
             her.SealFor(me, new EnvelopeMetadata("photo", "image/png", DateTimeOffset.UtcNow, "hola"), media),
-            me.Contacts);
+            me.Contacts)).Item!;
 
         Assert.Equal(MediaKind.Photo, item.Kind);
         Assert.Equal("hola", item.Caption);
-        Assert.Equal("Ella", me.Contacts.FindByPublicKey(item.SenderKey)?.Name);
+        Assert.Equal("Ella", me.Contacts.FindByPublicKey(item.PeerKey)?.Name);
         Assert.Equal(media, await me.Vault.OpenAsync(item.Id));
 
         var itemFile = Path.Combine(me.Root, "vault", "items", $"{item.Id:N}.bin");

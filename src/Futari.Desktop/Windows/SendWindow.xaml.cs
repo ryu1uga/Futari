@@ -21,6 +21,8 @@ public partial class SendWindow : Window
 
     public string? Caption => string.IsNullOrWhiteSpace(CaptionBox.Text) ? null : CaptionBox.Text.Trim();
 
+    public bool Spoiler => SpoilerBox.IsChecked == true;
+
     private void ChooseFiles_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog

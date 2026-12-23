@@ -150,10 +150,14 @@ public sealed class FutariHost
 
     private async Task<DeliveryStatus> OnEnvelopeReceivedAsync(byte[] envelope, CancellationToken ct)
     {
-        var (status, item) = await _direct.ReceiveAsync(envelope, ct);
-        if (item is not null)
+        var (status, outcome) = await _direct.ReceiveAsync(envelope, ct);
+        if (outcome is { IsNew: true, Item: { } item })
         {
             Announce([item]);
+        }
+        else if (outcome is { DeletedBySender: true })
+        {
+            Say($"{NameOf(outcome.SenderKey)} borró algo que te había enviado");
         }
         else if (status == DeliveryStatus.UnknownSender)
         {
@@ -188,6 +192,38 @@ public sealed class FutariHost
         return message;
     }
 
+    /// <summary>Borra algo que enviaste, para los dos. Devuelve el texto que resume cómo fue.</summary>
+    /// <exception cref="RelayException">Si el relay no acepta el pedido.</exception>
+    public async Task<string> DeleteForBothAsync(Contact to, string messageId, CancellationToken ct = default)
+    {
+        var settings = Settings.Load();
+        string message;
+        if (settings.Mode == DeliveryMode.Relay)
+        {
+            if (!settings.IsRelayConfigured)
+            {
+                throw new IOException("Primero configura el relay en Ajustes.");
+            }
+
+            await CreateRelay(settings).DeleteForBothAsync(to, messageId, ct);
+            message = $"Se borró tu copia. La de {to.Name} se borrará cuando se conecte.";
+        }
+        else
+        {
+            var result = await _direct.DeleteForBothAsync(to, messageId, ct);
+            var left = (await Vault.ListAsync(ct)).FirstOrDefault(i => i.IsSent && i.MessageId == messageId);
+            message = left?.Sent switch
+            {
+                null => $"Borrado para los dos ({to.Name} lo confirmó)",
+                SentStatus.DeletePending => $"{to.Name} no está en línea. Se borrará cuando se conecte.",
+                _ => $"No se pudo borrar. {string.Join(". ", result.Refused)}",
+            };
+        }
+
+        Say(message);
+        return message;
+    }
+
     // ---------- Sincronizar ----------
 
     /// <summary>Directo: reintenta la cola de salida. Relay: descarga lo pendiente.</summary>
@@ -211,6 +247,10 @@ public sealed class FutariHost
             if (result.Refused.Count > 0)
             {
                 Say($"Rechazado. {string.Join(". ", result.Refused)}");
+            }
+            else if (result.Deleted > 0)
+            {
+                Say($"Se borraron para los dos {result.Deleted} archivo(s)");
             }
             else if (result.Delivered > 0)
             {
@@ -251,6 +291,10 @@ public sealed class FutariHost
         {
             Announce(result.Imported);
         }
+        else if (result.DeletedBy.Count > 0)
+        {
+            Say($"{string.Join(", ", result.DeletedBy.Distinct().Select(NameOf))} borró algo que te había enviado");
+        }
         else if (!silent)
         {
             Say(result.UnknownSenderFingerprints.Count > 0
@@ -264,12 +308,22 @@ public sealed class FutariHost
 
     // ---------- Avisos ----------
 
-    public string NameOf(VaultItem item) => Contacts.FindByPublicKey(item.SenderKey)?.Name ?? "contacto eliminado";
+    public string NameOf(string publicKey) => Contacts.FindByPublicKey(publicKey)?.Name ?? "contacto eliminado";
+
+    /// <summary>"Foto de Ella" o "Video para Ella, entregado".</summary>
+    public string Describe(VaultItem item)
+    {
+        var kind = (item.Kind == MediaKind.Video ? "Video" : "Foto") + (item.Spoiler ? " (spoiler)" : string.Empty);
+        var contact = Contacts.FindByPublicKey(item.PeerKey);
+        return item.Sent is { } status
+            ? $"{kind} para {NameOf(item.PeerKey)}, {status.Describe(contact is not null)}"
+            : $"{kind} de {NameOf(item.PeerKey)}";
+    }
 
     private void Announce(IReadOnlyList<VaultItem> items)
     {
         Say(items.Count == 1
-            ? $"Recibiste {(items[0].Kind == MediaKind.Video ? "un video" : "una foto")} de {NameOf(items[0])}"
+            ? $"Recibiste {(items[0].Kind == MediaKind.Video ? "un video" : "una foto")} de {NameOf(items[0].PeerKey)}"
             : $"Recibiste {items.Count} archivos");
 
         if (!SecureActivity.IsAnyVisible)

@@ -10,7 +10,9 @@
     <TextView android:id="@+id/files" style="@style/Hint" android:text="Ningún archivo elegido" />
     <TextView style="@style/Label" android:text="Mensaje (opcional)" />
     <EditText android:id="@+id/caption" style="@style/Field" android:inputType="textCapSentences|textMultiLine" android:maxLength="200" />
-    <TextView style="@style/Hint" android:text="Los archivos se cifran en este celular antes de salir. Tus originales no se modifican." />
+    <CheckBox android:id="@+id/spoiler" style="@style/Field" android:layout_marginTop="12dp" android:text="Marcar como spoiler" />
+    <TextView style="@style/Hint" android:text="Llega tapado y solo se ve al presionarlo. El mensaje sí se lee antes." />
+    <TextView style="@style/Hint" android:text="Los archivos se cifran en este celular antes de salir. Tus originales no se modifican. Queda una copia cifrada en Enviados." />
     <TextView android:id="@+id/progress" style="@style/Hint" android:textColor="@color/ink" android:accessibilityLiveRegion="polite" />
     <Button android:id="@+id/send" style="@style/Action.Main" android:layout_marginTop="16dp" android:text="Enviar" />
   </LinearLayout>

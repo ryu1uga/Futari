@@ -111,7 +111,8 @@ public class DirectDeliveryTests
         var second = await me.Delivery.ReceiveAsync(envelope);
 
         Assert.Equal(DeliveryStatus.Accepted, second.Status);
-        Assert.Equal(first.Item!.Id, second.Item!.Id);
+        Assert.Equal(first.Outcome!.Item!.Id, second.Outcome!.Item!.Id);
+        Assert.False(second.Outcome.IsNew);
         Assert.Single(await me.Vault.ListAsync());
     }
 

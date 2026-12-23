@@ -16,7 +16,40 @@ public sealed class DirectDelivery(DeviceKeyStore keys, IVault vault, ContactBoo
     public async Task<FlushResult> SendAsync(Contact to, EnvelopeMetadata metadata, byte[] media, CancellationToken ct = default)
     {
         var envelope = Envelope.Seal(keys.PrivateKey, Base64Url.Decode(to.PublicKey), metadata, media);
-        outbox.Enqueue(to.Id, envelope);
+        var messageId = Envelope.MessageId(envelope);
+
+        // La copia va primero: en cuanto está en la cola, otro reintento podría entregarlo.
+        await vault.AddSentAsync(to.PublicKey, metadata, media, messageId, ct);
+        try
+        {
+            outbox.Enqueue(to.Id, envelope, messageId);
+        }
+        catch
+        {
+            await vault.RemoveSentAsync(messageId, CancellationToken.None);
+            throw;
+        }
+
+        return await FlushAsync(ct);
+    }
+
+    /// <summary>
+    /// Borra algo que enviaste, para los dos. Tu copia se borra cuando el otro dispositivo confirma.
+    /// Se pide aunque el envío siga en la cola: pudo haber llegado sin que recibiéramos la confirmación.
+    /// </summary>
+    public async Task<FlushResult> DeleteForBothAsync(Contact to, string messageId, CancellationToken ct = default)
+    {
+        await _flushLock.WaitAsync(ct);
+        try
+        {
+            outbox.EnqueueDelete(to.Id, DeleteRequest.Seal(keys, Base64Url.Decode(to.PublicKey), messageId), messageId);
+            await vault.SetSentStatusAsync(messageId, SentStatus.DeletePending, ct);
+        }
+        finally
+        {
+            _flushLock.Release();
+        }
+
         return await FlushAsync(ct);
     }
 
@@ -27,6 +60,7 @@ public sealed class DirectDelivery(DeviceKeyStore keys, IVault vault, ContactBoo
         try
         {
             var delivered = 0;
+            var deleted = 0;
             var refused = new List<string>();
             var offline = new List<string>();
 
@@ -53,19 +87,35 @@ public sealed class DirectDelivery(DeviceKeyStore keys, IVault vault, ContactBoo
                         break; // No está en línea: el resto de su cola espera.
                     }
 
-                    outbox.Remove(file);
-                    if (status == DeliveryStatus.Accepted)
+                    var accepted = status == DeliveryStatus.Accepted;
+                    var (messageId, isDelete) = Outbox.Describe(file);
+                    if (messageId is not null && isDelete && accepted)
                     {
-                        delivered++;
+                        await vault.RemoveSentAsync(messageId, ct);
+                    }
+                    else if (messageId is not null)
+                    {
+                        var state = isDelete ? SentStatus.DeleteRefused : accepted ? SentStatus.Delivered : SentStatus.Refused;
+                        await vault.SetSentStatusAsync(messageId, state, ct);
+                    }
+
+                    outbox.Remove(file);
+                    if (!accepted)
+                    {
+                        refused.Add($"{contact.Name}: {Describe(status.Value, isDelete)}");
+                    }
+                    else if (isDelete)
+                    {
+                        deleted++;
                     }
                     else
                     {
-                        refused.Add($"{contact.Name}: {Describe(status.Value)}");
+                        delivered++;
                     }
                 }
             }
 
-            return new FlushResult(delivered, outbox.CountAll(), offline, refused);
+            return new FlushResult(delivered, outbox.CountAll(), offline, refused, deleted);
         }
         finally
         {
@@ -74,12 +124,11 @@ public sealed class DirectDelivery(DeviceKeyStore keys, IVault vault, ContactBoo
     }
 
     /// <summary>Procesa un sobre recibido por el <see cref="InboxServer"/>.</summary>
-    public async Task<(DeliveryStatus Status, VaultItem? Item)> ReceiveAsync(byte[] envelope, CancellationToken ct = default)
+    public async Task<(DeliveryStatus Status, ImportOutcome? Outcome)> ReceiveAsync(byte[] envelope, CancellationToken ct = default)
     {
         try
         {
-            var item = await vault.ImportEnvelopeAsync(envelope, contacts, ct);
-            return (DeliveryStatus.Accepted, item);
+            return (DeliveryStatus.Accepted, await vault.ImportEnvelopeAsync(envelope, contacts, ct));
         }
         catch (UnknownSenderException)
         {
@@ -91,8 +140,9 @@ public sealed class DirectDelivery(DeviceKeyStore keys, IVault vault, ContactBoo
         }
     }
 
-    private static string Describe(DeliveryStatus status) => status switch
+    private static string Describe(DeliveryStatus status, bool isDelete) => status switch
     {
+        DeliveryStatus.Rejected when isDelete => "no pudo borrarlo: necesita la versión nueva de Futari",
         DeliveryStatus.UnknownSender => "no te tiene en sus contactos",
         DeliveryStatus.Rejected => "rechazó el archivo (¿cambió de dispositivo o reinstaló la app?)",
         DeliveryStatus.TooLarge => "el archivo es demasiado grande para su dispositivo",
@@ -103,5 +153,6 @@ public sealed class DirectDelivery(DeviceKeyStore keys, IVault vault, ContactBoo
 /// <param name="Delivered">Sobres entregados en este intento.</param>
 /// <param name="StillPending">Sobres que siguen en la cola.</param>
 /// <param name="Offline">Contactos que no respondieron (se reintentará).</param>
-/// <param name="Refused">Sobres que la otra PC rechazó y se descartaron.</param>
-public sealed record FlushResult(int Delivered, int StillPending, IReadOnlyList<string> Offline, IReadOnlyList<string> Refused);
+/// <param name="Refused">Sobres que el otro dispositivo rechazó y se descartaron.</param>
+/// <param name="Deleted">Envíos tuyos que el otro dispositivo confirmó haber borrado.</param>
+public sealed record FlushResult(int Delivered, int StillPending, IReadOnlyList<string> Offline, IReadOnlyList<string> Refused, int Deleted = 0);

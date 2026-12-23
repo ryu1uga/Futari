@@ -16,7 +16,29 @@ public sealed class Messenger(DeviceKeyStore keys, IVault vault, ContactBook con
     {
         var recipientKey = Base64Url.Decode(to.PublicKey);
         var envelope = Envelope.Seal(keys.PrivateKey, recipientKey, metadata, media);
-        await relay.UploadAsync(Mailbox.IdFor(recipientKey), envelope, ct);
+        var messageId = Envelope.MessageId(envelope);
+        await vault.AddSentAsync(to.PublicKey, metadata, media, messageId, ct);
+        try
+        {
+            await relay.UploadAsync(Mailbox.IdFor(recipientKey), envelope, ct);
+        }
+        catch
+        {
+            await vault.RemoveSentAsync(messageId, CancellationToken.None);
+            throw;
+        }
+
+        await vault.SetSentStatusAsync(messageId, SentStatus.Uploaded, ct);
+    }
+
+    /// <summary>
+    /// Borra algo que enviaste: tu copia ahora y la suya cuando su dispositivo se conecte al relay (que no lo confirma).
+    /// </summary>
+    public async Task DeleteForBothAsync(Contact to, string messageId, CancellationToken ct = default)
+    {
+        var recipientKey = Base64Url.Decode(to.PublicKey);
+        await relay.UploadAsync(Mailbox.IdFor(recipientKey), DeleteRequest.Seal(keys, recipientKey, messageId), ct);
+        await vault.RemoveSentAsync(messageId, ct);
     }
 
     /// <summary>
@@ -28,6 +50,7 @@ public sealed class Messenger(DeviceKeyStore keys, IVault vault, ContactBook con
     {
         var imported = new List<VaultItem>();
         var unknownSenders = new HashSet<string>();
+        var deletedBy = new List<string>();
         var rejected = 0;
 
         foreach (var blob in await relay.ListAsync(OwnMailboxId, ct))
@@ -35,7 +58,16 @@ public sealed class Messenger(DeviceKeyStore keys, IVault vault, ContactBook con
             var envelope = await relay.DownloadAsync(OwnMailboxId, blob.Id, ct);
             try
             {
-                imported.Add(await vault.ImportEnvelopeAsync(envelope, contacts, ct));
+                var outcome = await vault.ImportEnvelopeAsync(envelope, contacts, ct);
+                if (outcome is { IsNew: true, Item: { } item })
+                {
+                    imported.Add(item);
+                }
+                else if (outcome.DeletedBySender)
+                {
+                    // Pudo haber llegado en esta misma tanda.
+                    deletedBy.Add(outcome.SenderKey);
+                }
             }
             catch (UnknownSenderException ex)
             {
@@ -50,8 +82,15 @@ public sealed class Messenger(DeviceKeyStore keys, IVault vault, ContactBook con
             await relay.DeleteAsync(OwnMailboxId, blob.Id, ct);
         }
 
-        return new ReceiveResult(imported, unknownSenders.ToList(), rejected);
+        if (deletedBy.Count > 0)
+        {
+            var remaining = (await vault.ListAsync(ct)).Select(i => i.Id).ToHashSet();
+            imported.RemoveAll(i => !remaining.Contains(i.Id));
+        }
+
+        return new ReceiveResult(imported, unknownSenders.ToList(), rejected, deletedBy);
     }
 }
 
-public sealed record ReceiveResult(IReadOnlyList<VaultItem> Imported, IReadOnlyList<string> UnknownSenderFingerprints, int Rejected);
+/// <param name="DeletedBy">Clave de cada remitente que borró algo que te había enviado.</param>
+public sealed record ReceiveResult(IReadOnlyList<VaultItem> Imported, IReadOnlyList<string> UnknownSenderFingerprints, int Rejected, IReadOnlyList<string> DeletedBy);

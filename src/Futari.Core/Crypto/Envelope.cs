@@ -110,6 +110,9 @@ public static class Envelope
         }
     }
 
+    /// <summary>Identificador de un envío: el SHA-256 del sobre. Los dos dispositivos lo calculan igual.</summary>
+    public static string MessageId(ReadOnlySpan<byte> envelope) => Convert.ToBase64String(SHA256.HashData(envelope));
+
     public static byte[] ExportPublicKey(ECDiffieHellman key)
     {
         var p = key.ExportParameters(includePrivateParameters: false);
@@ -206,6 +209,7 @@ public static class Envelope
 }
 
 /// <summary>Metadatos que viajan cifrados dentro del sobre.</summary>
-public sealed record EnvelopeMetadata(string Kind, string MimeType, DateTimeOffset SentAt, string? Caption = null);
+/// <param name="Spoiler">Se muestra tapado hasta que quien lo recibe pide verlo. Las versiones anteriores lo ignoran.</param>
+public sealed record EnvelopeMetadata(string Kind, string MimeType, DateTimeOffset SentAt, string? Caption = null, bool Spoiler = false);
 
 public sealed record OpenedEnvelope(byte[] SenderPublicKey, EnvelopeMetadata Metadata, byte[] Media);

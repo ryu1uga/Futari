@@ -18,8 +18,12 @@
     <TextBlock Text="Mensaje (opcional)" Style="{StaticResource Label}" />
     <TextBox x:Name="CaptionBox" MaxLength="200" />
 
+    <CheckBox x:Name="SpoilerBox" Content="Marcar como spoiler" Foreground="{StaticResource Ink}" />
+    <TextBlock Style="{StaticResource Hint}" Margin="20,2,0,12"
+               Text="Llega tapado y solo se ve al presionarlo. El mensaje sí se lee antes." />
+
     <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,16"
-               Text="Los archivos se cifran en esta PC antes de salir. Tus originales no se modifican." />
+               Text="Los archivos se cifran en esta PC antes de salir. Tus originales no se modifican. Queda una copia cifrada en Enviados." />
 
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
       <Button Content="Cancelar" IsCancel="True" Background="Transparent" />

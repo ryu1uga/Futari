@@ -1,9 +1,12 @@
+using System.Net.Http;
 using System.Security.Cryptography;
 using Android.Content.PM;
 using Android.Graphics;
 using Android.Graphics.Drawables;
 using Android.Media;
 using Android.Views;
+using Futari.Core.Contacts;
+using Futari.Core.Relay;
 using Futari.Core.Vault;
 using Java.Nio;
 
@@ -21,6 +24,7 @@ public sealed class ViewerActivity : SecureActivity, ISurfaceHolderCallback
     private bool _prepared;
     private bool _dragging;
     private bool _closed;
+    private Guid? _itemId;
 
     protected override async void OnCreate(Bundle? savedInstanceState)
     {
@@ -31,7 +35,8 @@ public sealed class ViewerActivity : SecureActivity, ISurfaceHolderCallback
             return;
         }
 
-        Find<Button>(Resource.Id.delete).Click += (_, _) => Delete(id);
+        Find<Button>(Resource.Id.delete).Click += async (_, _) => await AskDeleteAsync(id);
+        _itemId = id;
 
         try
         {
@@ -43,23 +48,59 @@ public sealed class ViewerActivity : SecureActivity, ISurfaceHolderCallback
             }
 
             var date = item.SentAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
-            Find<TextView>(Resource.Id.details).Text = $"{Host.NameOf(item)}, {date}\n{item.Caption}".Trim();
+            Find<TextView>(Resource.Id.details).Text = $"{Host.Describe(item)}\n{date}  {item.Caption}".Trim();
 
-            var bytes = await Task.Run(() => Host.Vault.OpenAsync(id));
-            if (item.Kind == MediaKind.Video)
+            if (item.Spoiler)
             {
-                ShowVideo(bytes);
+                ShowSpoiler(item);
             }
             else
             {
-                await ShowPhotoAsync(bytes);
+                await ShowItemAsync(item);
             }
         }
-        catch (Exception ex) when (ex is IOException or KeyNotFoundException or InvalidDataException or CryptographicException or Java.Lang.Exception)
+        catch (Exception ex) when (IsExpected(ex))
         {
             ShowMessage($"No se pudo mostrar este archivo.\n{ex.Message}");
         }
     }
+
+    private void ShowSpoiler(VaultItem item)
+    {
+        Find<TextView>(Resource.Id.message).Visibility = ViewStates.Gone;
+        var cover = Find<Button>(Resource.Id.spoiler_cover);
+        cover.Text = item.Kind == MediaKind.Video ? "SPOILER\nPresiona para ver el video" : "SPOILER\nPresiona para ver la foto";
+        cover.Visibility = ViewStates.Visible;
+        cover.Click += async (_, _) =>
+        {
+            cover.Visibility = ViewStates.Gone;
+            ShowMessage("Descifrando");
+            try
+            {
+                await ShowItemAsync(item);
+            }
+            catch (Exception ex) when (IsExpected(ex))
+            {
+                ShowMessage($"No se pudo mostrar este archivo.\n{ex.Message}");
+            }
+        };
+    }
+
+    private async Task ShowItemAsync(VaultItem item)
+    {
+        var bytes = await Task.Run(() => Host.Vault.OpenAsync(item.Id));
+        if (item.Kind == MediaKind.Video)
+        {
+            ShowVideo(bytes);
+        }
+        else
+        {
+            await ShowPhotoAsync(bytes);
+        }
+    }
+
+    private static bool IsExpected(Exception ex)
+        => ex is IOException or KeyNotFoundException or InvalidDataException or CryptographicException or Java.Lang.Exception;
 
     // ---------- Foto ----------
 
@@ -280,12 +321,88 @@ public sealed class ViewerActivity : SecureActivity, ISurfaceHolderCallback
         base.OnDestroy();
     }
 
-    private void Delete(Guid id)
-        => Confirm("¿Eliminar para siempre? No se puede deshacer.", "Eliminar", async () =>
+    protected override void OnStart()
+    {
+        base.OnStart();
+        if (_itemId is not null)
         {
-            await Task.Run(() => Host.Vault.DeleteAsync(id));
+            Host.Changed += CloseIfDeleted;
+            CloseIfDeleted();
+        }
+    }
+
+    protected override void OnStop()
+    {
+        if (_itemId is not null)
+        {
+            Host.Changed -= CloseIfDeleted;
+        }
+
+        base.OnStop();
+    }
+
+    /// <summary>Quien lo envió puede borrarlo mientras lo estás viendo.</summary>
+    private void CloseIfDeleted() => Task.Run(async () =>
+    {
+        var items = await Host.Vault.ListAsync();
+        if (items.All(i => i.Id != _itemId))
+        {
+            RunOnUiThread(Finish);
+        }
+    });
+
+    private async Task AskDeleteAsync(Guid id)
+    {
+        var item = (await Task.Run(() => Host.Vault.ListAsync())).FirstOrDefault(i => i.Id == id);
+        if (item is null)
+        {
             Finish();
-        });
+            return;
+        }
+
+        var contact = Host.Contacts.FindByPublicKey(item.PeerKey);
+        if (item is not { IsSent: true, MessageId: { } messageId } || contact is null)
+        {
+            Confirm("¿Eliminar para siempre? No se puede deshacer.", "Eliminar", () => DeleteHere(id));
+            return;
+        }
+
+        new AlertDialog.Builder(this)
+            .SetTitle("¿Borrar este envío?")!
+            .SetMessage($"Puedes borrarlo también en el dispositivo de {contact.Name}. No se puede deshacer.")!
+            .SetPositiveButton("Para los dos", (_, _) => DeleteForBoth(contact, messageId))!
+            .SetNeutralButton("Solo mi copia", (_, _) => DeleteHere(id))!
+            .SetNegativeButton("Cancelar", (_, _) => { })!
+            .Show();
+    }
+
+    private async void DeleteHere(Guid id)
+    {
+        await Task.Run(() => Host.Vault.DeleteAsync(id));
+        Finish();
+    }
+
+    private async void DeleteForBoth(Contact contact, string messageId)
+    {
+        var button = Find<Button>(Resource.Id.delete);
+        button.Enabled = false;
+        button.Text = "Borrando";
+        try
+        {
+            var message = await Task.Run(() => Host.DeleteForBothAsync(contact, messageId));
+            Toast.MakeText(this, message, ToastLength.Long)!.Show();
+            Finish();
+        }
+        catch (Exception ex) when (ex is IOException or HttpRequestException or RelayException or OperationCanceledException or Java.Lang.Exception)
+        {
+            button.Enabled = true;
+            button.Text = "Eliminar";
+            if (!_closed)
+            {
+                Tell($"No se pudo pedir el borrado. {ex.Message}");
+            }
+        }
+    }
 
     private void ShowMessage(string text)
     {

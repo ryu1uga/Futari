@@ -31,17 +31,25 @@
         <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
 
-      <ListBox x:Name="ItemsList" Grid.Column="0" SelectionChanged="ItemsList_SelectionChanged"
-               BorderThickness="0" Background="{StaticResource Card}" Padding="4">
-        <ListBox.ItemTemplate>
-          <DataTemplate>
-            <StackPanel Margin="4,6">
-              <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="#3D2B36" />
-              <TextBlock Text="{Binding Subtitle}" Foreground="#8A7A84" TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+      <DockPanel Grid.Column="0">
+        <UniformGrid DockPanel.Dock="Top" Columns="2" Margin="0,0,0,8">
+          <RadioButton x:Name="ReceivedTab" GroupName="Folder" Content="Recibidos" IsChecked="True" Checked="Folder_Checked"
+                       Style="{StaticResource Tab}" />
+          <RadioButton x:Name="SentTab" GroupName="Folder" Content="Enviados" Checked="Folder_Checked"
+                       Style="{StaticResource Tab}" />
+        </UniformGrid>
+        <ListBox x:Name="ItemsList" SelectionChanged="ItemsList_SelectionChanged"
+                 BorderThickness="0" Background="{StaticResource Card}" Padding="4">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Margin="4,6">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="#3D2B36" />
+                <TextBlock Text="{Binding Subtitle}" ToolTip="{Binding Subtitle}" Foreground="#8A7A84" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
 
       <Border Grid.Column="1" Margin="12,0,0,0" CornerRadius="12" Background="#F3EADB">
         <Grid>
@@ -54,6 +62,12 @@
                      Foreground="{StaticResource Muted}" FontSize="15"
                      HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
                      TextAlignment="Center" Margin="24" />
+          <Button x:Name="SpoilerCover" Grid.RowSpan="2" Margin="12" Visibility="Collapsed" Click="Spoiler_Click">
+            <StackPanel>
+              <TextBlock Text="SPOILER" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" />
+              <TextBlock x:Name="SpoilerHint" FontSize="15" Margin="0,8,0,0" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Button>
           <video:VideoSurface x:Name="VideoArea" Margin="12" Visibility="Hidden" />
           <DockPanel x:Name="VideoControls" Grid.Row="1" Margin="12,0,12,12" Visibility="Collapsed">
             <Button x:Name="PlayButton" DockPanel.Dock="Left" Content="Pausar" MinWidth="84" Click="Play_Click" />

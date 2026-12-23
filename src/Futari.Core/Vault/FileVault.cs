@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Futari.Core.Contacts;
 using Futari.Core.Crypto;
 
@@ -47,52 +48,43 @@ public sealed class FileVault : IVault
         }
     }
 
-    public async Task<VaultItem> ImportEnvelopeAsync(byte[] envelope, ContactBook contacts, CancellationToken ct = default)
+    public async Task<ImportOutcome> ImportEnvelopeAsync(byte[] envelope, ContactBook contacts, CancellationToken ct = default)
     {
         var opened = Envelope.Open(_keys.PrivateKey, envelope);
         var senderKey = Base64Url.Encode(opened.SenderPublicKey);
-        if (contacts.FindByPublicKey(senderKey) is null)
-        {
-            CryptographicOperations.ZeroMemory(opened.Media);
-            throw new UnknownSenderException(Envelope.Fingerprint(opened.SenderPublicKey));
-        }
-
-        var kind = ParseKind(opened.Metadata.Kind);
-        var envelopeHash = Convert.ToBase64String(SHA256.HashData(envelope));
-        var id = Guid.NewGuid();
-        var itemKey = RandomNumberGenerator.GetBytes(AeadBox.KeySize);
-
         try
         {
-            var box = AeadBox.Seal(itemKey, opened.Media, id.ToByteArray());
+            if (contacts.FindByPublicKey(senderKey) is null)
+            {
+                throw new UnknownSenderException(Envelope.Fingerprint(opened.SenderPublicKey));
+            }
 
+            if (opened.Metadata.Kind == DeleteRequest.Kind)
+            {
+                var deleted = await DeleteReceivedAsync(senderKey, DeleteRequest.ReadMessageId(opened.Media), ct);
+                return new ImportOutcome(null, false, deleted, senderKey);
+            }
+
+            var messageId = Envelope.MessageId(envelope);
             await _lock.WaitAsync(ct);
             try
             {
                 var index = ReadIndex();
 
                 // Si la red se cortó antes de confirmar, el remitente reintenta el mismo sobre: no se duplica.
-                if (index.Entries.FirstOrDefault(e => e.EnvelopeHash == envelopeHash) is { } existing)
+                if (index.Entries.FirstOrDefault(e => e.Sent is null && e.EnvelopeHash == messageId) is { } existing)
                 {
-                    return ToItem(existing);
+                    return new ImportOutcome(ToItem(existing), false, false, senderKey);
                 }
 
-                var entry = new IndexEntry(
-                    id,
-                    kind,
-                    opened.Metadata.MimeType,
-                    opened.Metadata.SentAt,
-                    DateTimeOffset.UtcNow,
-                    opened.Media.LongLength,
-                    opened.Metadata.Caption,
-                    senderKey,
-                    Convert.ToBase64String(itemKey),
-                    envelopeHash);
+                // Ya se borró, aquí o a pedido del remitente: un sobre repetido no lo trae de vuelta.
+                if (index.Deleted?.Contains(DeletedKey(senderKey, messageId)) == true)
+                {
+                    return new ImportOutcome(null, false, false, senderKey);
+                }
 
-                AtomicFile.WriteAllBytes(ItemPath(id), box);
-                index.Entries.Add(entry);
-                WriteIndex(index);
-                return ToItem(entry);
+                var item = AddEntry(index, opened.Metadata, opened.Media, senderKey, messageId, sent: null);
+                return new ImportOutcome(item, true, false, senderKey);
             }
             finally
             {
@@ -101,8 +93,71 @@ public sealed class FileVault : IVault
         }
         finally
         {
-            CryptographicOperations.ZeroMemory(itemKey);
             CryptographicOperations.ZeroMemory(opened.Media);
+        }
+    }
+
+    public async Task<VaultItem> AddSentAsync(string recipientKey, EnvelopeMetadata metadata, byte[] media, string messageId, CancellationToken ct = default)
+    {
+        await _lock.WaitAsync(ct);
+        try
+        {
+            return AddEntry(ReadIndex(), metadata, media, recipientKey, messageId, SentStatus.Pending);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task SetSentStatusAsync(string messageId, SentStatus status, CancellationToken ct = default)
+    {
+        await _lock.WaitAsync(ct);
+        try
+        {
+            var index = ReadIndex();
+            var position = index.Entries.FindIndex(e => e.Sent is not null && e.EnvelopeHash == messageId);
+            if (position >= 0)
+            {
+                index.Entries[position] = index.Entries[position] with { Sent = status };
+                WriteIndex(index);
+            }
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task RemoveSentAsync(string messageId, CancellationToken ct = default)
+    {
+        await _lock.WaitAsync(ct);
+        try
+        {
+            var index = ReadIndex();
+            RemoveEntries(index, e => e.Sent is not null && e.EnvelopeHash == messageId);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Borra algo recibido porque lo pide quien lo envió. Solo alcanza a lo que envió esa misma persona.
+    /// Se anota aunque todavía no haya llegado, para no guardarlo si llega después.
+    /// </summary>
+    private async Task<bool> DeleteReceivedAsync(string senderKey, string messageId, CancellationToken ct)
+    {
+        await _lock.WaitAsync(ct);
+        try
+        {
+            var index = Remember(ReadIndex(), senderKey, messageId);
+            return RemoveEntries(index, e => e.Sent is null && e.PeerKey == senderKey && e.EnvelopeHash == messageId);
+        }
+        finally
+        {
+            _lock.Release();
         }
     }
 
@@ -138,25 +193,82 @@ public sealed class FileVault : IVault
         try
         {
             var index = ReadIndex();
-            if (index.Entries.RemoveAll(e => e.Id == itemId) == 0)
+            if (index.Entries.FirstOrDefault(e => e.Id == itemId) is { Sent: null, EnvelopeHash: { } messageId } received)
             {
-                return;
+                index = Remember(index, received.PeerKey, messageId);
             }
 
-            // Primero se quita la clave del índice: sin ella el archivo ya no se puede descifrar.
-            WriteIndex(index);
-
-            var path = ItemPath(itemId);
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
+            RemoveEntries(index, e => e.Id == itemId);
         }
         finally
         {
             _lock.Release();
         }
     }
+
+    // ---------- Se llaman con _lock tomado ----------
+
+    private VaultItem AddEntry(IndexFile index, EnvelopeMetadata metadata, byte[] media, string peerKey, string messageId, SentStatus? sent)
+    {
+        var kind = ParseKind(metadata.Kind);
+        var id = Guid.NewGuid();
+        var itemKey = RandomNumberGenerator.GetBytes(AeadBox.KeySize);
+        try
+        {
+            var entry = new IndexEntry(
+                id,
+                kind,
+                metadata.MimeType,
+                metadata.SentAt,
+                DateTimeOffset.UtcNow,
+                media.LongLength,
+                metadata.Caption,
+                peerKey,
+                Convert.ToBase64String(itemKey),
+                messageId,
+                sent,
+                metadata.Spoiler);
+
+            AtomicFile.WriteAllBytes(ItemPath(id), AeadBox.Seal(itemKey, media, id.ToByteArray()));
+            index.Entries.Add(entry);
+            WriteIndex(index);
+            return ToItem(entry);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(itemKey);
+        }
+    }
+
+    /// <summary>Guarda el índice y luego borra los archivos. Devuelve true si había algo que borrar.</summary>
+    private bool RemoveEntries(IndexFile index, Predicate<IndexEntry> match)
+    {
+        var removed = index.Entries.FindAll(match);
+        index.Entries.RemoveAll(match);
+
+        // Primero se quita la clave del índice: sin ella el archivo ya no se puede descifrar.
+        WriteIndex(index);
+        foreach (var entry in removed)
+        {
+            File.Delete(ItemPath(entry.Id));
+        }
+
+        return removed.Count > 0;
+    }
+
+    private static IndexFile Remember(IndexFile index, string senderKey, string messageId)
+    {
+        var deleted = index.Deleted ?? [];
+        var key = DeletedKey(senderKey, messageId);
+        if (!deleted.Contains(key))
+        {
+            deleted.Add(key);
+        }
+
+        return index with { Deleted = deleted };
+    }
+
+    private static string DeletedKey(string senderKey, string messageId) => $"{senderKey}|{messageId}";
 
     private string ItemPath(Guid id) => Path.Combine(_itemsDir, $"{id:N}.bin");
 
@@ -206,9 +318,10 @@ public sealed class FileVault : IVault
     };
 
     private static VaultItem ToItem(IndexEntry e)
-        => new(e.Id, e.Kind, e.MimeType, e.SentAt, e.ReceivedAt, e.SizeBytes, e.Caption, e.SenderKey);
+        => new(e.Id, e.Kind, e.MimeType, e.SentAt, e.ReceivedAt, e.SizeBytes, e.Caption, e.PeerKey, e.EnvelopeHash, e.Sent, e.Spoiler);
 
-    private sealed record IndexFile(int Version, List<IndexEntry> Entries);
+    /// <param name="Deleted">Envíos recibidos que ya se borraron, para no volver a guardarlos.</param>
+    private sealed record IndexFile(int Version, List<IndexEntry> Entries, List<string>? Deleted = null);
 
     private sealed record IndexEntry(
         Guid Id,
@@ -218,7 +331,10 @@ public sealed class FileVault : IVault
         DateTimeOffset ReceivedAt,
         long SizeBytes,
         string? Caption,
-        string SenderKey,
+        // El nombre en el archivo se conserva para poder leer bóvedas de versiones anteriores.
+        [property: JsonPropertyName("senderKey")] string PeerKey,
         string ItemKey,
-        string? EnvelopeHash = null);
+        string? EnvelopeHash = null,
+        SentStatus? Sent = null,
+        bool Spoiler = false);
 }

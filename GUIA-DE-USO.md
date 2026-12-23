@@ -128,7 +128,8 @@ Para cambiar la dirección de un contacto: en Windows, elígelo en la lista y us
 2. Elige a la persona.
 3. Pulsa **Elegir** y selecciona uno o varios archivos.
 4. Si quieres, escribe un **mensaje**.
-5. Pulsa **Enviar**.
+5. Si quieres que llegue tapado, marca **Marcar como spoiler**. El otro lo ve solo al presionarlo, y se vuelve a tapar cuando sale. El mensaje no se tapa.
+6. Pulsa **Enviar**.
 
 Qué pasa después:
 
@@ -152,9 +153,30 @@ Toca o haz clic en un elemento de la lista para verlo. Para los videos:
 - **Windows:** usa el botón **Pausar**, la barra para moverte y la de **Volumen**. El video se pausa y se oculta al cambiar de ventana.
 - **Android:** toca la imagen para pausar o seguir, y arrastra la barra para moverte. El volumen se cambia con los botones del celular.
 
+### Recibidos y Enviados
+
+La lista tiene dos pestañas. En **Enviados** ves una copia de lo que mandaste, con su estado:
+
+- **en cola:** todavía no llegó.
+- **entregado:** el otro dispositivo confirmó que lo guardó. No significa que ya lo hayan visto.
+- **rechazado:** el otro dispositivo no lo aceptó.
+
+Las copias se guardan cifradas en tu dispositivo y ocupan espacio. Lo que enviaste con versiones anteriores no aparece.
+
 ## 8. Borrar
 
-Abre o elige el elemento, pulsa **Eliminar** y confirma. Es definitivo: no hay papelera.
+Abre o elige el elemento y pulsa **Eliminar**. Es definitivo: no hay papelera.
+
+### Si te arrepientes de algo que enviaste
+
+En **Enviados**, elige el elemento, pulsa **Eliminar** y luego:
+
+- **Para los dos** (en Windows, **Sí**): se borra también en el otro dispositivo.
+- **Solo mi copia** (en Windows, **No**): la otra persona lo conserva, y ya no podrás borrárselo desde aquí.
+
+Si el otro dispositivo está desconectado, queda como **"se borrará cuando se conecte"** y hasta entonces todavía se puede ver allá. Tu copia desaparece cuando el otro confirma. A la otra persona le aparece un aviso de que borraste algo, sin decir qué.
+
+Los dos necesitan una versión de Futari con esta función. Borrarlo no evita que ya lo hayan visto o fotografiado con otro celular.
 
 Para quitar a una persona, entra a **Contactos**, elígela y pulsa **Quitar contacto**. Lo que ya está en tu bóveda se queda, y se descarta lo que tenías en cola para ella.
 
