@@ -38,6 +38,7 @@ foto.jpg ──> cifrado (ECIES P-256)        buzón (puerto 47823)
 | `src/Futari.Desktop` | App de Windows (WPF) |
 | `src/Futari.Android` | App de Android (.NET para Android, sin MAUI) |
 | `src/Futari.Relay` | Relay opcional (API mínima + Docker) |
+| `installer` | Instalador de Windows (Inno Setup) |
 | `tests/Futari.Core.Tests` | Pruebas de `Futari.Core` |
 | `GUIA-DE-USO.md` | Guía de instalación y uso |
 
@@ -59,11 +60,19 @@ Para probar dos identidades en la misma PC, la variable `FUTARI_DATA_DIR` cambia
 $env:FUTARI_DATA_DIR="$env:TEMP\futari-ella"; dotnet run --project src/Futari.Desktop
 ```
 
-Para generar una versión que no necesite .NET instalado:
+Para generar el instalador (no necesita .NET en la PC de destino), instala una sola vez Inno Setup:
 
 ```bash
-dotnet publish src/Futari.Desktop -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
+winget install --id JRSoftware.InnoSetup.7 -e -s winget
 ```
+
+Y luego:
+
+```bash
+powershell -ExecutionPolicy Bypass -File installer/crear-instalador.ps1
+```
+
+Queda en `Releases/Futari-<versión>-instalador.exe`. La versión se cambia en `Directory.Build.props`; súbela en cada entrega. Un instalador nuevo actualiza la versión instalada. Ni actualizar ni desinstalar toca `%LOCALAPPDATA%\Futari`.
 
 ### Android
 

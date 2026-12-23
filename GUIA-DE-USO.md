@@ -66,20 +66,15 @@ En la app de Tailscale de cada dispositivo deben aparecer los demás. Cada uno t
 
 ### En Windows
 
-1. Quien tenga el código genera el ejecutable:
-   ```
-   dotnet publish src/Futari.Desktop -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
-   ```
-2. Comparte la carpeta `publish` **completa** (por ejemplo en un .zip): dentro va `libvlc`, que hace falta para los videos. No contiene ningún dato personal.
-3. La otra persona la descomprime donde quiera y abre `Futari.exe`. No necesita instalar .NET.
-4. Si Windows muestra **"Windows protegió tu PC"**, pulsa **Más información** y luego **Ejecutar de todas formas**. Aparece porque la app no está firmada.
-5. Cuando el Firewall pregunte, pulsa **Permitir**.
+1. Quien tenga el código genera el instalador. Los pasos están en el [README](README.md#windows).
+2. Comparte el archivo `Futari-<versión>-instalador.exe`. No contiene ningún dato personal.
+3. La otra persona lo abre. No necesita instalar .NET.
+4. Si Windows muestra **"Windows protegió tu PC"**, pulsa **Más información** y luego **Ejecutar de todas formas**. Aparece porque el instalador no está firmado.
+5. Acepta el permiso de administrador y deja marcado **Permitir que Futari reciba archivos por Tailscale**. Así el Firewall queda configurado.
 
-Si no apareció la pregunta del Firewall, abre PowerShell **como administrador** y ejecuta:
+Futari aparece en el menú Inicio.
 
-```powershell
-New-NetFirewallRule -DisplayName "Futari (Tailscale)" -Direction Inbound -Protocol TCP -LocalPort 47823 -RemoteAddress 100.64.0.0/10 -Action Allow
-```
+**Para actualizar,** cierra Futari y abre el instalador nuevo. **Para desinstalar,** usa Configuración > Aplicaciones. En los dos casos tu bóveda se conserva. Si quieres borrarla para siempre después de desinstalar, elimina la carpeta `%LOCALAPPDATA%\Futari`.
 
 ### En Android
 
