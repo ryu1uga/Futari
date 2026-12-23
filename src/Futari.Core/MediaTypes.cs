@@ -22,4 +22,16 @@ public static class MediaTypes
         };
         return kind.Length > 0;
     }
+
+    /// <summary>Lo mismo a partir del tipo MIME, que es lo que entrega el selector de archivos de Android.</summary>
+    public static bool TryFromMime(string? mime, out string kind)
+    {
+        kind = mime?.ToLowerInvariant() switch
+        {
+            "image/jpeg" or "image/png" or "image/gif" or "image/bmp" or "image/webp" or "image/heic" or "image/heif" => "photo",
+            { } m when m.StartsWith("video/", StringComparison.Ordinal) => "video",
+            _ => string.Empty,
+        };
+        return kind.Length > 0;
+    }
 }

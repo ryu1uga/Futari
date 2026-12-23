@@ -58,6 +58,7 @@ public sealed class FileVault : IVault
         }
 
         var kind = ParseKind(opened.Metadata.Kind);
+        var envelopeHash = Convert.ToBase64String(SHA256.HashData(envelope));
         var id = Guid.NewGuid();
         var itemKey = RandomNumberGenerator.GetBytes(AeadBox.KeySize);
 
@@ -69,6 +70,13 @@ public sealed class FileVault : IVault
             try
             {
                 var index = ReadIndex();
+
+                // Si la red se cortó antes de confirmar, el remitente reintenta el mismo sobre: no se duplica.
+                if (index.Entries.FirstOrDefault(e => e.EnvelopeHash == envelopeHash) is { } existing)
+                {
+                    return ToItem(existing);
+                }
+
                 var entry = new IndexEntry(
                     id,
                     kind,
@@ -78,7 +86,8 @@ public sealed class FileVault : IVault
                     opened.Media.LongLength,
                     opened.Metadata.Caption,
                     senderKey,
-                    Convert.ToBase64String(itemKey));
+                    Convert.ToBase64String(itemKey),
+                    envelopeHash);
 
                 AtomicFile.WriteAllBytes(ItemPath(id), box);
                 index.Entries.Add(entry);
@@ -210,5 +219,6 @@ public sealed class FileVault : IVault
         long SizeBytes,
         string? Caption,
         string SenderKey,
-        string ItemKey);
+        string ItemKey,
+        string? EnvelopeHash = null);
 }

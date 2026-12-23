@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:fitsSystemWindows="true" android:fillViewport="true">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+    <TextView style="@style/Title" android:text="Enviar" />
+    <TextView style="@style/Label" android:text="Para" />
+    <Spinner android:id="@+id/recipient" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" />
+    <TextView style="@style/Label" android:text="Fotos y videos" />
+    <Button android:id="@+id/choose" style="@style/Action" android:text="Elegir" />
+    <TextView android:id="@+id/files" style="@style/Hint" android:text="Ningún archivo elegido" />
+    <TextView style="@style/Label" android:text="Mensaje (opcional)" />
+    <EditText android:id="@+id/caption" style="@style/Field" android:inputType="textCapSentences|textMultiLine" android:maxLength="200" />
+    <TextView style="@style/Hint" android:text="Los archivos se cifran en este celular antes de salir. Tus originales no se modifican." />
+    <TextView android:id="@+id/progress" style="@style/Hint" android:textColor="@color/ink" android:accessibilityLiveRegion="polite" />
+    <Button android:id="@+id/send" style="@style/Action.Main" android:layout_marginTop="16dp" android:text="Enviar" />
+  </LinearLayout>
+</ScrollView>

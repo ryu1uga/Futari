@@ -1,6 +1,6 @@
 # Guía de uso de Futari
 
-Futari sirve para que dos personas se envíen fotos y videos privados de PC a PC. Lo que recibes queda guardado cifrado en tu PC y solo se puede ver dentro de la app. Esta guía explica la instalación y el uso, tanto para quien envía como para quien recibe. En Futari las dos personas hacen las dos cosas, así que ambos siguen la guía completa.
+Futari sirve para que dos personas se envíen fotos y videos privados entre computadoras con Windows y celulares con Android. Lo que recibes queda guardado cifrado en tu dispositivo y solo se puede ver dentro de la app. Las dos personas siguen la guía completa, porque ambas envían y reciben.
 
 ## Contenido
 
@@ -19,184 +19,205 @@ Futari sirve para que dos personas se envíen fotos y videos privados de PC a PC
 
 ## 1. Qué necesitas
 
-Cada persona necesita:
+En cada dispositivo:
 
-- Una PC con **Windows 10 (versión 2004 o superior) o Windows 11**.
+- **Windows 10 (versión 2004 o superior) o Windows 11**, o **Android 9 o superior**.
 - **Tailscale**, gratis para uso personal (paso 2).
 - **Futari** (paso 3).
-- Ideal, pero no obligatorio: un chip **TPM 2.0**. Casi todas las PCs con Windows 11 lo tienen. Sin TPM la app funciona igual, con una protección algo menor.
 
-Además, una forma de hablar en tiempo real (llamada o videollamada) para confirmar los códigos la primera vez.
+Funciona en cualquier combinación:
+
+| De / a | Windows | Android |
+|---|---|---|
+| **Windows** | Sí | Sí, hasta 100 MB por archivo |
+| **Android** | Sí, hasta 100 MB por archivo | Sí, hasta 100 MB por archivo |
+
+Los videos se reproducen en Android. En Windows se reciben y se guardan, pero todavía no se pueden ver.
+
+También necesitan hablar en tiempo real (una llamada) para confirmar los códigos la primera vez.
+
+**Si usas PC y celular,** cada uno es un dispositivo aparte, con su propia bóveda y su propio código. Lo que llega al celular no aparece en la PC. La otra persona debe agregar los dos como contactos, por ejemplo "Ryu PC" y "Ryu celular".
 
 ## 2. Instalar Tailscale
 
-Tailscale crea una red privada entre sus dos PCs, como si estuvieran en la misma casa aunque estén en países distintos. Futari usa esa red para entregar los archivos de una PC a la otra.
+Tailscale crea una red privada entre sus dispositivos, como si estuvieran en la misma casa aunque estén en países distintos.
 
 ### Quien crea la red (una sola vez)
 
-1. Descarga Tailscale desde <https://tailscale.com/download> e instálalo.
-2. Inicia sesión con tu cuenta de Google, Microsoft, Apple o GitHub. Con eso se crea tu red (en Tailscale se llama *tailnet*).
-3. Abre el panel de administración (<https://login.tailscale.com/admin>), entra a **Users** y pulsa **Invite users**. Invita a la otra persona por correo.
+1. Instala Tailscale: en Windows, desde <https://tailscale.com/download>; en Android, desde Google Play.
+2. Inicia sesión con tu cuenta de Google, Microsoft, Apple o GitHub. Con eso se crea tu red.
+3. Abre el panel de administración (<https://login.tailscale.com/admin>), entra a **Users** e invita a la otra persona.
 
 ### La otra persona
 
-1. Acepta la invitación que llegó por correo.
-2. Descarga e instala Tailscale desde <https://tailscale.com/download>.
-3. Inicia sesión con la cuenta con la que aceptó la invitación.
+1. Acepta la invitación.
+2. Instala Tailscale e inicia sesión con la cuenta con la que aceptó.
 
-### Los dos
+### En cada celular
 
-Comprueben que se ven: en el ícono de Tailscale de la barra de tareas deben aparecer ambas PCs. También pueden abrir una terminal y escribir:
+1. Al abrir Tailscale, acepta el permiso para crear una conexión VPN y activa la conexión.
+2. Para que no se desconecte, abre los ajustes de Android, busca **VPN**, entra a los ajustes de Tailscale y activa **VPN siempre activa**. No actives "Bloquear conexiones sin VPN".
 
-```
-tailscale status
-```
+Android solo permite una VPN a la vez: si usas otra, Tailscale se desconecta y Futari no puede enviar ni recibir.
 
-Anota el **nombre de tu PC** que muestra Tailscale (por ejemplo `pc-ryu`) o su **IP** (empieza con `100.`). Lo necesitas en el paso 4. Para ver solo tu IP:
+### Comprobar
 
-```
-tailscale ip -4
-```
+En la app de Tailscale de cada dispositivo deben aparecer los demás. Cada uno tiene una **IP que empieza con `100.`**.
 
 ## 3. Instalar Futari
 
-### Opción A: con el ejecutable (recomendada para quien no programa)
+### En Windows
 
 1. Quien tenga el código genera el ejecutable:
    ```
    dotnet publish src/Futari.Desktop -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
    ```
 2. Comparte la carpeta `publish` (por ejemplo en un .zip). No contiene ningún dato personal.
-3. La otra persona descomprime la carpeta donde quiera (por ejemplo `Documentos\Futari`) y abre `Futari.exe`. No necesita instalar .NET.
+3. La otra persona la descomprime donde quiera y abre `Futari.exe`. No necesita instalar .NET.
+4. Si Windows muestra **"Windows protegió tu PC"**, pulsa **Más información** y luego **Ejecutar de todas formas**. Aparece porque la app no está firmada.
+5. Cuando el Firewall pregunte, pulsa **Permitir**.
 
-La primera vez, Windows puede mostrar **"Windows protegió tu PC"** porque la app no está firmada. Pulsa **Más información** y luego **Ejecutar de todas formas**.
-
-### Opción B: desde el código
-
-1. Instala el [.NET 10 SDK](https://dotnet.microsoft.com/download).
-2. Clona el repositorio y ejecuta:
-   ```
-   dotnet run --project src/Futari.Desktop
-   ```
-
-### Permitir la conexión en el Firewall de Windows
-
-Al abrir Futari por primera vez, Windows pregunta si permite que la app use la red. Pulsa **Permitir**. La app solo acepta conexiones que vengan por Tailscale, aunque el permiso sea más amplio.
-
-Si quieres limitarlo solo a Tailscale, o si no apareció la pregunta, abre PowerShell **como administrador** y ejecuta:
+Si no apareció la pregunta del Firewall, abre PowerShell **como administrador** y ejecuta:
 
 ```powershell
 New-NetFirewallRule -DisplayName "Futari (Tailscale)" -Direction Inbound -Protocol TCP -LocalPort 47823 -RemoteAddress 100.64.0.0/10 -Action Allow
 ```
 
-Si cambias el puerto en Ajustes, usa ese número en lugar de `47823`.
+### En Android
+
+1. Quien tenga el código genera el APK. Los pasos están en el [README](README.md#android).
+2. Pasa el archivo `com.ryu1uga.futari-Signed.apk` al celular, por cable o por Drive.
+3. Ábrelo desde el celular. Android pedirá permiso para **instalar apps desconocidas** desde esa app: actívalo y vuelve atrás. Después de instalar puedes quitar ese permiso.
+4. Si Play Protect avisa que no conoce la app, elige instalar de todas formas.
+5. Al abrir Futari, acepta las **notificaciones**.
+
+Para actualizar, instala el APK nuevo encima. **No desinstales la app: eso borra la bóveda para siempre.**
 
 ## 4. Configuración inicial
 
-Los dos hacen esto en su propia PC.
+En cada dispositivo:
 
-1. Abre Futari y pulsa **Ajustes**.
-2. Elige **Directo por Tailscale (recomendado)**.
-3. En **Tu dirección en Tailscale**, escribe el nombre de tu PC (por ejemplo `pc-ryu`) o tu IP `100.x.y.z`, la que anotaste en el paso 2.
-4. Deja el **puerto** en `47823`, salvo que ya lo use otro programa.
-5. Pulsa **Guardar**.
+1. Conecta Tailscale.
+2. Abre Futari y entra a **Ajustes**.
+3. Deja elegido **Directo por Tailscale (recomendado)**.
+4. En **Tu dirección en Tailscale**, pulsa **Detectar**. Compara la IP con la que muestra la app de Tailscale: deben ser iguales.
+5. Deja el **puerto** en `47823`.
+6. Pulsa **Guardar**.
 
-En la barra de abajo debe aparecer **"Directo por Tailscale (escuchando en el puerto 47823)"**.
+**Solo en Android,** antes de guardar:
 
-> La bóveda se crea sola la primera vez que abres la app, en `%LOCALAPPDATA%\Futari\`. Esa carpeta solo se puede abrir desde esta PC: si la copias a otra, no sirve.
+- Deja marcado **Recibir aunque la app esté cerrada**. Verás una notificación fija que dice "Listo para recibir".
+- Pulsa **Quitar restricción de batería** y acepta. Sin esto, Android corta la red de Futari cuando el celular lleva un rato quieto.
+
+La pantalla principal debe decir **"escuchando en el puerto 47823"**.
 
 ## 5. Agregarse como contactos
 
-Futari solo acepta archivos de personas que estén en tus contactos. Esto se hace una vez y conviene hacerlo en llamada.
+Futari solo acepta archivos de tus contactos. Se hace una vez y conviene hacerlo en llamada.
 
-1. Los dos pulsan **Contactos**.
-2. Arriba aparece **Tu código de contacto**, que empieza con `futari:` y termina con tu dirección de Tailscale. Pulsa **Copiar** y envíaselo a la otra persona por cualquier chat. El código no es secreto: sirve para que te envíen archivos a ti, no para abrir los tuyos.
-3. Cuando recibas el código de la otra persona:
-   1. En **Agregar contacto**, escribe su **Nombre**.
-   2. Pega su código en **Su código**.
-   3. Debajo aparece una **huella** como `84BF-C371-82B0-8E98`.
-4. **Confirmen la huella por llamada.** Tú lees la huella que ves en su código y la otra persona la compara con **Tu huella**, que aparece en su ventana de Contactos. Si coinciden, nadie cambió el código en el camino.
+1. Los dos entran a **Contactos**.
+2. Pulsa **Copiar** (o **Compartir** en Android) y envíale **tu código** a la otra persona por cualquier chat. Empieza con `futari:` y termina con tu dirección. No es secreto: sirve para enviarte archivos, no para abrir los tuyos.
+3. Cuando recibas el suyo, escribe su **nombre** y pega su **código**. Debajo aparece una **huella** como `84BF-C371-82B0-8E98`.
+4. **Confirmen la huella por llamada.** Debe ser igual a **Tu huella**, que la otra persona ve en su propia pantalla de Contactos.
 5. Pulsa **Agregar**.
 
-Si el código de la otra persona no traía dirección (por ejemplo, porque todavía no la había puesto en Ajustes), elige su nombre en la lista, escribe su dirección de Tailscale y pulsa **Guardar dirección**.
+Para cambiar la dirección de un contacto: en Windows, elígelo en la lista y usa **Guardar dirección**; en Android, tócalo.
 
 ## 6. Enviar fotos y videos
 
-*Para quien envía.*
-
-1. Pulsa **Enviar...**.
-2. En **Para**, elige a la persona.
-3. Pulsa **Elegir...** y selecciona una o varias fotos o videos. Formatos aceptados: JPG, PNG, GIF, BMP, WEBP, HEIC, MP4 y MOV.
-4. Si quieres, escribe un **Mensaje**.
+1. Pulsa **Enviar**.
+2. Elige a la persona.
+3. Pulsa **Elegir** y selecciona uno o varios archivos.
+4. Si quieres, escribe un **mensaje**.
 5. Pulsa **Enviar**.
 
 Qué pasa después:
 
-- **Si la otra PC está encendida y con Tailscale conectado**, el archivo llega en segundos y abajo aparece **"Enviado(s) a ..."**.
-- **Si la otra PC está apagada**, aparece **"... no está en línea. N archivo(s) en cola; se enviarán solos."** El archivo espera cifrado en tu PC y Futari lo reintenta cada minuto mientras la app esté abierta. Para forzar el intento, pulsa **Sincronizar**.
-- **Tus archivos originales no se modifican ni se borran.** Si no quieres conservarlos en tu PC, bórralos tú después de enviarlos.
+- **Si el otro dispositivo está conectado,** llega en el momento y ves "Enviado".
+- **Si no,** queda cifrado en cola en tu dispositivo. Futari lo reintenta cada minuto. Para intentarlo ya, pulsa **Sincronizar**.
+- **Tus originales no se modifican ni se borran.** Siguen en tu galería o carpeta, y en la copia de Google Fotos si la usas.
 
-Para que la cola se vacíe, tu PC y la de la otra persona tienen que estar encendidas, con Tailscale conectado y con Futari abierto al mismo tiempo.
+Para que la cola se entregue, los dos dispositivos deben coincidir encendidos, con Tailscale conectado y con Futari en marcha: abierto en Windows; abierto o con la notificación fija en Android.
+
+En Android, espera en la pantalla de envío hasta que termine de cifrar.
 
 ## 7. Recibir y ver
 
-*Para quien recibe.*
+No hay que hacer nada: lo que te envían llega solo.
 
-- No hay que hacer nada: con Futari abierto, lo que te envían llega solo y abajo aparece **"Recibiste una foto de ..."**.
-- Si tu PC estaba apagada, lo pendiente llega cuando la otra persona tenga Futari abierto al mismo tiempo que tú.
-- Lo recibido aparece en la lista de la izquierda, del más nuevo al más antiguo, con quién lo envió y su mensaje.
-- Haz clic en un elemento para verlo a la derecha.
+- **Windows:** con Futari abierto, el aviso aparece abajo.
+- **Android:** si la app está cerrada, llega la notificación **"Tienes algo nuevo"**, que no dice de quién ni qué es.
 
-Por ahora los **videos** se reciben y se guardan, pero todavía no se pueden reproducir dentro de la app. Llegará en una próxima versión.
+Toca o haz clic en un elemento de la lista para verlo. En los videos (solo Android), toca la imagen para pausar o seguir, y arrastra la barra para moverte.
 
 ## 8. Borrar
 
-1. Elige el elemento en la lista.
-2. Pulsa **Eliminar** y confirma.
+Abre o elige el elemento, pulsa **Eliminar** y confirma. Es definitivo: no hay papelera.
 
-El borrado es definitivo: primero se destruye la clave de ese archivo y luego el archivo. No hay papelera.
-
-Para quitar a una persona: **Contactos**, elige su nombre y **Quitar contacto**. Lo que ya está en tu bóveda se queda, pero ya no podrás enviarle ni recibir nada nuevo de ella, y se descarta lo que tenías en cola para esa persona.
+Para quitar a una persona, entra a **Contactos**, elígela y pulsa **Quitar contacto**. Lo que ya está en tu bóveda se queda, y se descarta lo que tenías en cola para ella.
 
 ## 9. Privacidad: qué hace y qué no hace la app
 
 **Lo que sí hace:**
 
-- Cifra cada archivo en la PC que lo envía; solo la PC de destino lo puede abrir.
+- Cifra cada archivo en el dispositivo que lo envía; solo el de destino lo puede abrir.
 - Rechaza archivos de quien no esté en tus contactos.
-- Guarda todo cifrado y atado al TPM de tu PC. Si alguien copia la carpeta de datos a otra PC, no puede abrir nada.
-- Bloquea capturas, recortes, grabaciones y compartir pantalla (Discord, OBS, Teams). La ventana sale en negro.
-- Tapa el contenido cuando cambias de ventana o la minimizas. Haz clic para volver a verlo.
+- Guarda todo cifrado y atado a tu dispositivo. Copiar los datos a otro no sirve.
+- Bloquea capturas, grabaciones y compartir pantalla.
+- Oculta el contenido al cambiar de ventana en Windows y en "apps recientes" en Android.
 - No guarda nada en la nube.
 
 **Lo que no puede hacer:**
 
-- Impedir que alguien fotografíe la pantalla con un celular.
-- Proteger el archivo original que quien envía tiene en su PC.
-- Recuperar algo borrado, ni la bóveda si se daña el disco o se formatea la PC. No hay copias de respaldo, a propósito.
+- Impedir que alguien fotografíe la pantalla con otro celular.
+- Proteger el archivo original de quien envía.
+- Impedir que quien tenga tu celular desbloqueado abra Futari: la app no pide PIN ni huella propios.
+- Recuperar algo borrado, ni la bóveda si formateas, pierdes el dispositivo o desinstalas la app en Android. No hay copias de respaldo, a propósito.
 
 ## 10. Problemas comunes
 
 **Lo que envío se queda en cola.**
-- Comprueba que las dos PCs tengan Tailscale conectado (`tailscale status`).
-- Comprueba que la otra persona tenga Futari abierto.
-- En **Contactos**, revisa que su dirección sea la correcta.
-- Pídele que revise el Firewall (paso 3).
+- Comprueba que los dos tengan Tailscale conectado y que se vean entre sí.
+- Comprueba que el otro tenga Futari en marcha.
+- En **Contactos**, revisa que su dirección sea la que muestra su Tailscale.
+- Si el otro usa Windows, que revise el Firewall (paso 3).
+- Si el otro usa Android, que abra la app un momento y revise la restricción de batería (paso 4).
+
+**Todo figura conectado en Tailscale, pero nada llega.**
+En la PC, abre PowerShell y prueba con la IP del otro dispositivo:
+
+```powershell
+tailscale ping --tsmp --c 3 100.x.y.z
+```
+
+Si no sale `pong`, el problema es de Tailscale y no de Futari. Nos pasó con la versión 1.106 en los dos dispositivos. Prueba en este orden:
+
+1. Reinicia el celular y, en PowerShell **como administrador**, ejecuta `Restart-Service Tailscale`.
+2. Si sigue igual, baja Tailscale en la PC a la versión anterior y repite la prueba:
+   ```powershell
+   tailscale set --auto-update=false
+   tailscale update --version=1.104.7
+   ```
+
+Cuando salga una versión corregida, vuelve a actualizar con `tailscale update` y `tailscale set --auto-update=true`.
+
+**El celular deja de recibir después de un rato.**
+Quita la restricción de batería de Futari **y también de Tailscale**. Xiaomi, Samsung, Huawei y otras marcas tienen además un ahorro propio: busca "inicio automático" o "apps en suspensión" y permite las dos apps.
 
 **"No se pudo abrir el puerto 47823".**
-Otro programa usa ese puerto. Cambia el puerto en **Ajustes** y vuelve a copiar tu código de contacto, que ahora incluye el puerto nuevo, para pasárselo a la otra persona. Ella debe actualizar tu dirección en su ventana de Contactos.
+Otro programa lo usa. Cambia el puerto en **Ajustes** y pásale tu código nuevo a la otra persona, para que actualice tu dirección.
 
-**"La otra PC rechazó el archivo: no te tiene en sus contactos".**
+**"El archivo es demasiado grande para su dispositivo".**
+Los celulares aceptan hasta 100 MB por archivo. Recorta el video o bájale la calidad.
+
+**"No te tiene en sus contactos".**
 La otra persona tiene que agregarte con tu código (paso 5).
 
-**"... rechazó el archivo (¿cambió de PC o de clave?)".**
-Si la otra persona reinstaló Windows o cambió de PC, tiene una clave nueva. Quítala de tus contactos y vuelve a agregarla con su código nuevo.
+**"Rechazó el archivo (¿cambió de dispositivo o reinstaló la app?)".**
+Ahora tiene una clave nueva. Quítala de tus contactos y agrégala con su código nuevo.
 
-**"Alguien que no está en tus contactos intentó enviarte algo".**
-Se rechazó automáticamente. Si era tu pareja, revisa que la hayas agregado con su código actual.
+**Una foto no se ve en Windows.**
+Las fotos HEIC necesitan la extensión "HEIF Image Extensions" de la Microsoft Store.
 
-**Una foto no se ve.**
-Las fotos HEIC de iPhone necesitan la extensión "HEIF Image Extensions" de la Microsoft Store.
-
-**Windows dice "Windows protegió tu PC".**
-Es porque la app no está firmada. Pulsa **Más información** y **Ejecutar de todas formas**.
+**El APK nuevo no se instala encima del anterior.**
+Está firmado con otra clave. Genera el APK en la misma PC que la vez anterior. No desinstales la app para resolverlo: perderías la bóveda.

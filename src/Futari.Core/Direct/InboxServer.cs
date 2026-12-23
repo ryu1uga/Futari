@@ -13,14 +13,20 @@ public sealed class InboxServer : IAsyncDisposable
     private static readonly TimeSpan ConnectionTimeout = TimeSpan.FromMinutes(15);
 
     private readonly TcpListener _listener;
+    private readonly long _maxEnvelopeBytes;
     private readonly Func<byte[], CancellationToken, Task<DeliveryStatus>> _handler;
     private readonly CancellationTokenSource _cts = new();
     private Task? _acceptLoop;
     private int _disposed;
 
-    public InboxServer(int port, Func<byte[], CancellationToken, Task<DeliveryStatus>> handler)
+    /// <param name="maxEnvelopeBytes">Tamaño máximo que acepta este dispositivo (en celulares conviene uno menor).</param>
+    public InboxServer(
+        int port,
+        Func<byte[], CancellationToken, Task<DeliveryStatus>> handler,
+        long maxEnvelopeBytes = DirectProtocol.MaxEnvelopeBytes)
     {
         _handler = handler;
+        _maxEnvelopeBytes = Math.Min(maxEnvelopeBytes, DirectProtocol.MaxEnvelopeBytes);
         if (Socket.OSSupportsIPv6)
         {
             // Escucha IPv4 e IPv6 a la vez (Tailscale usa ambas).
@@ -96,9 +102,10 @@ public sealed class InboxServer : IAsyncDisposable
             }
 
             var length = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(4));
-            if (length == 0 || length > (ulong)DirectProtocol.MaxEnvelopeBytes)
+            if (length == 0 || length > (ulong)_maxEnvelopeBytes)
             {
                 await RespondAsync(stream, DeliveryStatus.TooLarge, ct);
+                await DrainAsync(client, stream, ct);
                 return;
             }
 
@@ -121,6 +128,21 @@ public sealed class InboxServer : IAsyncDisposable
         catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or EndOfStreamException)
         {
             // Conexión cortada o lenta: el remitente lo reintentará.
+        }
+    }
+
+    /// <summary>
+    /// Descarta lo que el remitente alcance a mandar hasta que cierre. Si se cortara de golpe,
+    /// el remitente perdería la respuesta y lo reintentaría para siempre.
+    /// </summary>
+    private static async Task DrainAsync(TcpClient client, NetworkStream stream, CancellationToken ct)
+    {
+        client.Client.Shutdown(SocketShutdown.Send);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(15));
+        var buffer = new byte[64 * 1024];
+        while (await stream.ReadAsync(buffer, limit.Token) > 0)
+        {
         }
     }
 

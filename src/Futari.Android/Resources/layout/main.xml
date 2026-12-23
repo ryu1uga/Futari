@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:fitsSystemWindows="true">
+
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:orientation="vertical" android:paddingLeft="16dp" android:paddingRight="16dp" android:paddingTop="12dp">
+    <TextView style="@style/Title" android:text="@string/app_name" />
+    <TextView android:id="@+id/status" style="@style/Hint" />
+    <TextView android:id="@+id/activity" style="@style/Hint" android:textColor="@color/ink" android:accessibilityLiveRegion="polite" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:layout_marginTop="4dp">
+      <Button android:id="@+id/send" style="@style/Action.Main" android:layout_width="0dp" android:layout_weight="1" android:text="Enviar" />
+      <Button android:id="@+id/sync" style="@style/Action" android:layout_width="0dp" android:layout_weight="1" android:layout_marginLeft="8dp" android:text="Sincronizar" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+      <Button android:id="@+id/contacts" style="@style/Action" android:layout_width="0dp" android:layout_weight="1" android:text="Contactos" />
+      <Button android:id="@+id/settings" style="@style/Action" android:layout_width="0dp" android:layout_weight="1" android:layout_marginLeft="8dp" android:text="Ajustes" />
+    </LinearLayout>
+  </LinearLayout>
+
+  <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="12dp">
+    <ListView android:id="@+id/items" android:layout_width="match_parent" android:layout_height="match_parent" />
+    <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:gravity="center" android:padding="32dp" android:textColor="@color/muted" android:textSize="16sp"
+        android:text="Todavía no has recibido nada" />
+  </FrameLayout>
+</LinearLayout>

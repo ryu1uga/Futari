@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Futari.Core;
@@ -262,7 +263,7 @@ public partial class MainWindow : Window
 
                 if (result.Refused.Count > 0)
                 {
-                    ShowWarning("La otra PC rechazó algunos archivos:\n\n" + string.Join('\n', result.Refused));
+                    ShowWarning("El otro dispositivo rechazó algunos archivos:\n\n" + string.Join('\n', result.Refused));
                 }
 
                 UpdateStatus();
@@ -480,15 +481,37 @@ public partial class MainWindow : Window
         ViewerMessage.Text = string.Empty;
     }
 
-    private static BitmapImage DecodeImage(byte[] bytes)
+    private static BitmapSource DecodeImage(byte[] bytes)
     {
         using var stream = new MemoryStream(bytes, writable: false);
-        var image = new BitmapImage();
-        image.BeginInit();
-        image.CacheOption = BitmapCacheOption.OnLoad;
-        image.StreamSource = stream;
-        image.EndInit();
+        var frame = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        var angle = CameraRotation(frame);
+        BitmapSource image = angle == 0 ? frame : new TransformedBitmap(frame, new RotateTransform(angle));
         image.Freeze();
         return image;
+    }
+
+    /// <summary>Los celulares guardan el JPEG sin girar y anotan aparte cómo estaba la cámara; WPF no lo aplica solo.</summary>
+    private static double CameraRotation(BitmapFrame frame)
+    {
+        if (frame.Decoder is not JpegBitmapDecoder)
+        {
+            return 0;
+        }
+
+        try
+        {
+            return (frame.Metadata as BitmapMetadata)?.GetQuery("System.Photo.Orientation") switch
+            {
+                (ushort)3 => 180,
+                (ushort)6 => 90,
+                (ushort)8 => 270,
+                _ => 0,
+            };
+        }
+        catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException or ArgumentException or IOException)
+        {
+            return 0; // Sin datos de orientación legibles se muestra tal cual.
+        }
     }
 }

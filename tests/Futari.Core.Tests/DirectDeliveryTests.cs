@@ -80,6 +80,52 @@ public class DirectDeliveryTests
         Assert.Empty(await me.Vault.ListAsync());
     }
 
+    [Fact]
+    public async Task Too_large_for_the_other_device_is_refused_and_not_retried()
+    {
+        using var dir = new TempDir();
+        using var phone = new TestDevice(Path.Combine(dir.Path, "phone"), 1);
+        using var pc = new TestDevice(Path.Combine(dir.Path, "pc"), 2);
+        await using var server = phone.CreateServer(maxEnvelopeBytes: 1024 * 1024);
+        server.Start();
+        pc.Contacts.Add("Celular", ContactCode.Encode(phone.Keys.PublicKey, $"127.0.0.1:{server.Port}"));
+        phone.Contacts.Add("PC", pc.Keys.ContactCode);
+
+        var result = await pc.Delivery.SendAsync(pc.Contacts.List()[0], Photo(), new byte[40 * 1024 * 1024]);
+
+        Assert.Single(result.Refused);
+        Assert.Equal(0, result.StillPending);
+        Assert.Empty(await phone.Vault.ListAsync());
+    }
+
+    [Fact]
+    public async Task Same_envelope_received_twice_is_stored_once()
+    {
+        using var dir = new TempDir();
+        using var me = new TestDevice(Path.Combine(dir.Path, "me"), 1);
+        using var her = new TestDevice(Path.Combine(dir.Path, "her"), 2);
+        me.Contacts.Add("Ella", her.Keys.ContactCode);
+        var envelope = her.SealFor(me, Photo(), new byte[10]);
+
+        var first = await me.Delivery.ReceiveAsync(envelope);
+        var second = await me.Delivery.ReceiveAsync(envelope);
+
+        Assert.Equal(DeliveryStatus.Accepted, second.Status);
+        Assert.Equal(first.Item!.Id, second.Item!.Id);
+        Assert.Single(await me.Vault.ListAsync());
+    }
+
+    [Theory]
+    [InlineData("image/jpeg", "photo")]
+    [InlineData("image/heic", "photo")]
+    [InlineData("video/mp4", "video")]
+    [InlineData("application/pdf", "")]
+    public void Android_mime_types_are_recognized(string mime, string kind)
+    {
+        Assert.Equal(kind.Length > 0, MediaTypes.TryFromMime(mime, out var detected));
+        Assert.Equal(kind, detected);
+    }
+
     [Theory]
     [InlineData("100.100.1.2", true)]
     [InlineData("::ffff:100.64.0.1", true)]

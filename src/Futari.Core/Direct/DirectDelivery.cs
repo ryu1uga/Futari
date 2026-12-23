@@ -94,8 +94,8 @@ public sealed class DirectDelivery(DeviceKeyStore keys, IVault vault, ContactBoo
     private static string Describe(DeliveryStatus status) => status switch
     {
         DeliveryStatus.UnknownSender => "no te tiene en sus contactos",
-        DeliveryStatus.Rejected => "rechazó el archivo (¿cambió de PC o de clave?)",
-        DeliveryStatus.TooLarge => "el archivo es demasiado grande",
+        DeliveryStatus.Rejected => "rechazó el archivo (¿cambió de dispositivo o reinstaló la app?)",
+        DeliveryStatus.TooLarge => "el archivo es demasiado grande para su dispositivo",
         _ => status.ToString(),
     };
 }

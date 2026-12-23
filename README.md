@@ -2,25 +2,32 @@
 
 # Futari
 
-App de escritorio para que dos personas se envíen fotos y videos privados de PC a PC. Cada archivo se cifra en la PC que lo envía, viaja directo a la otra PC por Tailscale y se guarda en una bóveda cifrada atada a su TPM. Solo se puede ver dentro de la app, que bloquea capturas y grabaciones de pantalla.
+App de Windows y Android para que dos personas se envíen fotos y videos privados. Cada archivo se cifra en el dispositivo que lo envía, viaja directo al otro por Tailscale y se guarda en una bóveda cifrada atada a su hardware. Solo se puede ver dentro de la app, que bloquea capturas y grabaciones de pantalla.
+
+| De / a | Windows | Android |
+|---|---|---|
+| **Windows** | Sí | Sí, hasta 100 MB por archivo |
+| **Android** | Sí, hasta 100 MB por archivo | Sí, hasta 100 MB por archivo |
+
+Las fotos se ven en los dos. Los videos se reproducen en Android; en Windows se guardan, pero todavía no se reproducen.
 
 Guía completa para instalar y usar: **[GUIA-DE-USO.md](GUIA-DE-USO.md)**.
 
 ## Cómo funciona
 
 ```
-PC de quien envía                         PC de quien recibe
-─────────────────                         ──────────────────
+Dispositivo que envía                     Dispositivo que recibe
+─────────────────────                     ──────────────────────
 foto.jpg ──> cifrado (ECIES P-256)        buzón (puerto 47823)
               │                                 │
               ▼                                 ▼
-          cola de salida ──── Tailscale ───> bóveda cifrada (TPM)
-          (si la otra PC                        │
-           está apagada,                        ▼
+          cola de salida ──── Tailscale ───> bóveda cifrada
+          (si el otro                           │
+           está apagado,                        ▼
            espera aquí)                   visor sin capturas
 ```
 
-- **Entrega directa (predeterminada):** las PCs se conectan por Tailscale. Si la otra PC está apagada, el archivo queda cifrado en la cola de salida y se reintenta cada minuto.
+- **Entrega directa (predeterminada):** los dispositivos se conectan por Tailscale. Si el otro está apagado, el archivo queda cifrado en la cola de salida y se reintenta cada minuto.
 - **Relay (opcional):** en vez de entrega directa, los sobres pueden pasar por un relay en un servidor propio. Ver [Relay](#relay-opcional).
 
 ## Estructura
@@ -28,12 +35,15 @@ foto.jpg ──> cifrado (ECIES P-256)        buzón (puerto 47823)
 | Ruta | Qué es |
 |---|---|
 | `src/Futari.Core` | Lógica compartida: cifrado, bóveda, contactos, ajustes, entrega directa, cliente del relay |
-| `src/Futari.Desktop` | App de escritorio WPF |
+| `src/Futari.Desktop` | App de Windows (WPF) |
+| `src/Futari.Android` | App de Android (.NET para Android, sin MAUI) |
 | `src/Futari.Relay` | Relay opcional (API mínima + Docker) |
 | `tests/Futari.Core.Tests` | Pruebas de `Futari.Core` |
 | `GUIA-DE-USO.md` | Guía de instalación y uso |
 
 ## Desarrollo
+
+### Windows
 
 Requisitos: .NET 10 SDK, Windows 10 2004 o superior.
 
@@ -55,15 +65,43 @@ Para generar una versión que no necesite .NET instalado:
 dotnet publish src/Futari.Desktop -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
 ```
 
+### Android
+
+Requisitos: .NET 10 SDK y un celular con Android 9 o superior. `Futari.Android` no está en `Futari.sln`, para que la solución compile sin las herramientas de Android.
+
+Una sola vez, en PowerShell **como administrador**, instala el soporte de Android:
+
+```powershell
+dotnet workload install android
+```
+
+Y en una terminal normal, el SDK de Android y el JDK, que quedan en `%LOCALAPPDATA%\Android` (el comando acepta sus licencias):
+
+```powershell
+dotnet build src/Futari.Android -t:InstallAndroidDependencies -f net10.0-android -p:AcceptAndroidSDKLicenses=True
+```
+
+Para generar el APK:
+
+```powershell
+dotnet publish src/Futari.Android -c Release -f net10.0-android
+```
+
+Queda en `src/Futari.Android/bin/Release/net10.0-android/publish/com.ryu1uga.futari-Signed.apk`.
+
+El APK se firma con la clave de depuración de esta PC (`%LOCALAPPDATA%\Xamarin\Mono for Android\debug.keystore`). Guarda una copia de ese archivo: un APK firmado con otra clave no se instala encima del anterior, y desinstalar borra la bóveda.
+
 ## Seguridad
 
 - **Sobre:** ECIES sobre P-256 con remitente autenticado. La clave AES-256-GCM sale de HKDF-SHA256 sobre dos ECDH: uno con una clave efímera y otro con la clave fija del remitente, lo que prueba quién lo envió. Formato en `src/Futari.Core/Crypto/Envelope.cs`.
 - **Solo contactos:** la bóveda rechaza sobres de quien no esté en tus contactos.
 - **Entrega directa:** protocolo TCP simple (`src/Futari.Core/Direct/DirectProtocol.cs`). Solo se aceptan conexiones desde la red de Tailscale (100.64.0.0/10, fd7a:115c:a1e0::/48) o desde la misma PC. Tailscale agrega su propio cifrado (WireGuard).
 - **Clave de la PC:** un secreto maestro aleatorio protegido con una clave RSA del TPM (`Microsoft Platform Crypto Provider`), o con DPAPI si no hay TPM. De él se derivan las claves de la clave privada P-256, el índice, los contactos y los ajustes.
+- **Clave del celular:** lo mismo, protegido con una clave AES-256 del Android Keystore, que no se puede exportar.
 - **Bóveda:** cada archivo se vuelve a cifrar con una clave propia que solo existe en el índice cifrado. Al borrar, primero se quita esa clave y luego el archivo.
-- **Visor:** descifra solo en memoria, excluye la ventana de capturas (`WDA_EXCLUDEFROMCAPTURE`) y se tapa cuando pierde el foco.
-- **Datos locales:** `%LOCALAPPDATA%\Futari\`, nunca dentro del repo.
+- **Visor:** descifra solo en memoria, excluye la ventana de capturas (`WDA_EXCLUDEFROMCAPTURE` en Windows, `FLAG_SECURE` en Android) y se tapa cuando pierde el foco (en Android, también en apps recientes).
+- **Datos locales:** `%LOCALAPPDATA%\Futari\` en Windows; en Android, la carpeta privada de la app, excluida de las copias de seguridad. Nunca dentro del repo.
+- **Notificaciones de Android:** no dicen quién envió ni qué llegó.
 
 Límite conocido: nada impide fotografiar la pantalla con otro dispositivo.
 

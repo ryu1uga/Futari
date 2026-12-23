@@ -4,6 +4,8 @@
 *.key
 *.pem
 *.pfx
+*.jks
+*.keystore
 secrets.json
 appsettings.Local.json
 appsettings.*.Local.json
@@ -34,6 +36,11 @@ publish/
 
 # ===== Empaquetado (Velopack) =====
 Releases/
+
+# ===== Android =====
+*.apk
+*.aab
+*.idsig
 
 # ===== Sistema =====
 Thumbs.db

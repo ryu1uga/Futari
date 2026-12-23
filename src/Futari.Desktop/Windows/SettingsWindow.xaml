@@ -9,16 +9,19 @@
     <RadioButton x:Name="DirectRadio" GroupName="Mode" Margin="0,8,0,2" Checked="Mode_Changed"
                  Content="Directo por Tailscale (recomendado)" />
     <TextBlock Style="{StaticResource Hint}" Margin="20,0,0,6"
-               Text="Las dos PCs se entregan los archivos entre sí. Si la otra está apagada, quedan en cola y se envían solos después." />
+               Text="Los dispositivos se entregan los archivos entre sí. Si el otro está apagado, quedan en cola y se envían solos después." />
     <RadioButton x:Name="RelayRadio" GroupName="Mode" Margin="0,4,0,2" Checked="Mode_Changed"
                  Content="Por un relay en un servidor" />
     <TextBlock Style="{StaticResource Hint}" Margin="20,0,0,14"
-               Text="Los archivos esperan cifrados en un servidor tuyo hasta que la otra PC los descarga." />
+               Text="Los archivos esperan cifrados en un servidor tuyo hasta que el otro dispositivo los descarga." />
 
     <!-- Directo -->
     <StackPanel x:Name="DirectPanel">
       <TextBlock Text="Tu dirección en Tailscale" Style="{StaticResource Hint}" />
-      <TextBox x:Name="OwnAddressBox" />
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Detectar" Click="Detect_Click" Margin="8,4,0,10" />
+        <TextBox x:Name="OwnAddressBox" />
+      </DockPanel>
       <TextBlock Style="{StaticResource Hint}" Margin="0,-6,0,10" FontSize="11"
                  Text="El nombre de esta PC en Tailscale (por ejemplo pc-ryu) o su IP 100.x.y.z. Va dentro de tu código de contacto." />
       <TextBlock Text="Puerto para recibir" Style="{StaticResource Hint}" />

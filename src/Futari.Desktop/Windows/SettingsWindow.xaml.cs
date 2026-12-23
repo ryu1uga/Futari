@@ -1,5 +1,6 @@
 using System.Windows;
 using Futari.Core.Contacts;
+using Futari.Core.Direct;
 using Futari.Core.Settings;
 
 namespace Futari.Desktop;
@@ -32,6 +33,13 @@ public partial class SettingsWindow : Window
         DirectPanel.Visibility = direct ? Visibility.Visible : Visibility.Collapsed;
         RelayPanel.Visibility = direct ? Visibility.Collapsed : Visibility.Visible;
         ErrorText.Text = string.Empty;
+    }
+
+    private void Detect_Click(object sender, RoutedEventArgs e)
+    {
+        var address = TailscaleAddress.Detect();
+        ErrorText.Text = address is null ? "No se encontró Tailscale. Ábrelo, conéctalo y vuelve a intentar." : string.Empty;
+        OwnAddressBox.Text = address ?? OwnAddressBox.Text;
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)

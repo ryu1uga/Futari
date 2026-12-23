@@ -27,8 +27,8 @@ internal sealed class TestDevice : IDisposable
 
     public DirectDelivery Delivery { get; }
 
-    public InboxServer CreateServer(int port = 0)
-        => new(port, async (envelope, ct) => (await Delivery.ReceiveAsync(envelope, ct)).Status);
+    public InboxServer CreateServer(int port = 0, long maxEnvelopeBytes = DirectProtocol.MaxEnvelopeBytes)
+        => new(port, async (envelope, ct) => (await Delivery.ReceiveAsync(envelope, ct)).Status, maxEnvelopeBytes);
 
     public byte[] SealFor(TestDevice recipient, EnvelopeMetadata metadata, byte[] media)
         => Envelope.Seal(Keys.PrivateKey, recipient.Keys.PublicKey, metadata, media);

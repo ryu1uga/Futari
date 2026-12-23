@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <!-- Android 9 o superior: descodifica HEIC y tiene Keystore con AES-GCM. -->
+    <SupportedOSPlatformVersion>28</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <!-- "Droid" y no "Android" para no tapar el espacio de nombres Android.* -->
+    <RootNamespace>Futari.Droid</RootNamespace>
+    <AssemblyName>Futari.Android</AssemblyName>
+    <ApplicationId>com.ryu1uga.futari</ApplicationId>
+    <!-- Súbelo en cada versión que instales encima de otra. -->
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.2.0</ApplicationDisplayVersion>
+    <!-- arm64: celulares. x64: emulador. -->
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- Futari.Core guarda sus archivos con System.Text.Json por reflexión. -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+  <!-- Rutas fijas para que los comandos sean iguales en PowerShell, cmd y Git Bash. Se pueden cambiar con -p: -->
+  <PropertyGroup Condition="'$(OS)' == 'Windows_NT'">
+    <AndroidSdkDirectory Condition="'$(AndroidSdkDirectory)' == ''">$(LOCALAPPDATA)\Android\Sdk</AndroidSdkDirectory>
+    <JavaSdkDirectory Condition="'$(JavaSdkDirectory)' == ''">$(LOCALAPPDATA)\Android\jdk</JavaSdkDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Futari.Core\Futari.Core.csproj" />
+  </ItemGroup>
+</Project>
